@@ -1,4 +1,5 @@
 import Rule from '../CSSObject/rules/Rule';
+import CSSObject from '../CSSObject/CSSObject';
 import Stylesheet from '../CSSObject/parser/Stylesheet';
 import ICSSStatments from '../CSSObject/enums/ICSSStatments';
 import IStatmentType from '../CSSObject/enums/IStatmentType';
@@ -55,7 +56,6 @@ describe('ICSSStatments', () => {
 
 describe('CSSObject options', () => {
     it('load_min is true by default and can be false', () => {
-        const CSSObject = require('../CSSObject/CSSObject').default;
         expect(new CSSObject()._options.load_min).toBe(true);
         expect(new CSSObject({ load_min: false })._options.load_min).toBe(false);
     });

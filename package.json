@@ -23,9 +23,9 @@
     "unpkg": "cssobject.js",
     "jsdelivr": "cssobject.js",
     "scripts": {
-        "test": "jest",
-        "build-dev": "webpack --mode development",
-        "build": "webpack --mode production"
+        "test": "vitest run --environment jsdom --globals",
+        "build-dev": "esbuild CSSObject/CSSObject.js --bundle --format=iife --global-name=CSSObject --keep-names --target=es2018 --footer:js=\"CSSObject=CSSObject.default;var CSSObj=new CSSObject();\" --outfile=cssobject.js",
+        "build": "esbuild CSSObject/CSSObject.js --bundle --minify --format=iife --global-name=CSSObject --keep-names --target=es2018 --footer:js=\"CSSObject=CSSObject.default;var CSSObj=new CSSObject();\" --outfile=cssobject.js"
     },
     "repository": {
         "type": "git",
@@ -35,18 +35,9 @@
         "url": "https://github.com/KugiHaito/CSSObject.js/issues"
     },
     "homepage": "https://github.com/KugiHaito/CSSObject.js#readme",
-    "jest": {
-        "testEnvironment": "jsdom"
-    },
     "devDependencies": {
-        "@babel/core": "^7.15.5",
-        "@babel/plugin-transform-modules-commonjs": "^7.16.8",
-        "@babel/plugin-transform-runtime": "^7.15.0",
-        "@babel/preset-env": "^7.15.6",
-        "babel-loader": "^8.2.2",
-        "jest": "^27.4.7",
-        "terser-webpack-plugin": "^5.2.4",
-        "webpack": "^5.113.0",
-        "webpack-cli": "^4.8.0"
+        "esbuild": "^0.28.2",
+        "jsdom": "^31.3.0",
+        "vitest": "^5.1.2"
     }
 }

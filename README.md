@@ -160,6 +160,15 @@ see about this statments and others [at-rules here](https://developer.mozilla.or
 | Comment | `/*<text>*/` | ✅ |
 | CSS Nesting | `.a { &:hover { } .b { } @media (...) { } }` | ✅ |
 
+### Development
+Requires Node.js 22.22+ (only to develop: the package has no dependencies).
+```bash
+npm ci          # install dev dependencies (esbuild, vitest, jsdom)
+npm test        # run tests (vitest)
+npm run build   # build `cssobject.js` (esbuild)
+```
+Tests run on every push and pull request (GitHub Actions, Node 22 and 24).
+
 <!-- Structure Project and Folders -->
 ## Structure
 Now, understand how the CSSObject, object class, and file and folder segments are structured

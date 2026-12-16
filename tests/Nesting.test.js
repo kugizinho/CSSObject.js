@@ -1,5 +1,6 @@
 import Stylesheet from '../CSSObject/parser/Stylesheet';
 import Selector from '../CSSObject/queries/Selector';
+import ISelector from '../CSSObject/enums/ISelector';
 
 const chain = selector => selector.compounds.map(c => [
     c.combiner,
@@ -50,7 +51,6 @@ describe('Selector structure (compounds)', () => {
     });
 
     it('ISelector declares Simple, Compound and Complex with null', () => {
-        const ISelector = require('../CSSObject/enums/ISelector').default;
         expect(ISelector.SimpleSelector).toBeNull();
         expect(ISelector.CompoundSelector).toBeNull();
         expect(ISelector.ComplexSelector).toBeNull();

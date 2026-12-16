@@ -1,6 +1,22 @@
 # Changelog
 CSSObject.js: A parser CSS in javascript vanilla
 
+## [Unreleased] - 1.7.8 Tooling
+
+### Changed
+- bundle with esbuild (one command in `package.json`, builds in milliseconds);
+  same result of the webpack bundle (`CSSObject` class and `CSSObj` alias)
+- tests with Vitest (same tests, `jest.` -> `vi.`); `npm audit`: 0 vulnerabilities
+- dev dependencies: `esbuild`, `vitest` and `jsdom` (were Babel, webpack, Jest and plugins)
+- development requires Node.js 22.22+ (the package has no dependencies)
+
+### Removed
+- `.babelrc` and `webpack.config.js`
+
+### Added
+- GitHub Actions: tests and build on Node 22 and 24, on every push and pull request
+- Development section in README
+
 ## [Unreleased] - 1.7.7 Vendor Prefixes
 
 ### Added

@@ -1,13 +1,14 @@
+import { vi } from 'vitest';
 import CSSObject from '../CSSObject/CSSObject';
 import { localExpected, externalExpected } from './CSSObjectExpected';
 
 describe('Test the CSSObject in local stylesheet', () => {
     afterEach(() => {
-        jest.restoreAllMocks();
+        vi.restoreAllMocks();
     });
 
     it('When we call the local function with local css loaded will receive the right return', () => {
-        jest.spyOn(Object, 'values').mockReturnValue([
+        vi.spyOn(Object, 'values').mockReturnValue([
             {
                 ownerNode: {
                     childNodes: [],
@@ -23,7 +24,7 @@ describe('Test the CSSObject in local stylesheet', () => {
     });
 
     it("When we call the local function without local css loaded the callback function is not called", () => {
-        jest.spyOn(Object, 'values').mockReturnValue([]);
+        vi.spyOn(Object, 'values').mockReturnValue([]);
         const cssObject = new CSSObject();
         cssObject.local(() => {
             expect(true).toBe(false);
@@ -33,14 +34,14 @@ describe('Test the CSSObject in local stylesheet', () => {
 
 describe('Test the CSSObject in external stylesheet', () => {
     afterEach(() => {
-        jest.restoreAllMocks();
+        vi.restoreAllMocks();
     });
 
-    it('When we call the external function with external css loaded will receive the right return', done => {
-        window.fetch = jest.fn().mockResolvedValue({
+    it('When we call the external function with external css loaded will receive the right return', () => new Promise((done, fail) => {
+        window.fetch = vi.fn().mockResolvedValue({
             text: () => Promise.resolve(externalExpected.css),
         });
-        jest.spyOn(Object, 'values').mockReturnValue([
+        vi.spyOn(Object, 'values').mockReturnValue([
             {
                 ownerNode: {
                     nodeName: 'LINK',
@@ -56,16 +57,16 @@ describe('Test the CSSObject in external stylesheet', () => {
                 expect(style).toEqual(externalExpected);
                 done();
             } catch (error) {
-                done(error);
+                fail(error);
             }
         });
-    });
+    }));
 
     it("When we call the external function without external css loaded the callback function is not called", () => {
-        window.fetch = jest.fn().mockResolvedValue({
+        window.fetch = vi.fn().mockResolvedValue({
             text: () => Promise.resolve(''),
         });
-        jest.spyOn(Object, 'values').mockReturnValue([]);
+        vi.spyOn(Object, 'values').mockReturnValue([]);
         const cssObject = new CSSObject();
         cssObject.external(() => {
             expect(true).toBe(false);

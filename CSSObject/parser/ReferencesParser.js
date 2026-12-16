@@ -106,7 +106,9 @@ const ReferencesParser = (Base) => class extends Base {
      * @private
      */
     __statmentKey(prelude) {
-        const name = prelude.slice(1).split(/[\s({;]/).shift()
+        let name = prelude.slice(1).split(/[\s({;]/).shift()
+        const vendor = ICSS.VENDORS.find(v => name.startsWith(v))
+        if (vendor) name = name.slice(vendor.length) // `@-webkit-keyframes` -> `keyframes`
         return name in STATMENTS ? name : null
     }
 

@@ -160,3 +160,32 @@ describe('References with the new statments', () => {
         expect(() => JSON.stringify(style)).not.toThrow();
     });
 });
+
+describe('Vendor prefixes', () => {
+    const vendor = new Stylesheet(`/* anim */
+@-webkit-keyframes fade { from { opacity: 0 } to { opacity: 1 } }
+@keyframes fade { from { opacity: 0 } to { opacity: 1 } }
+@-moz-document url-prefix() { .a { color: red } }
+@-o-keyframes spin { to { transform: rotate(1turn) } }
+.b { color: blue }`);
+
+    it('prefixed at-rules are read as the at-rule, with the vendor', () => {
+        expect(vendor.statments.keyframes.map(k => [k.name, k.vendor])).toEqual([
+            ['fade', '-webkit-'], ['fade', undefined], ['spin', '-o-'],
+        ]);
+        expect(vendor.statments.documents[0].vendor).toBe('-moz-');
+        expect(vendor.statments.documents[0].blocks[0].query).toBe('.a');
+    });
+
+    it('vendor only exists when there is a prefix', () => {
+        expect(Object.keys(vendor.statments.keyframes[1])).not.toContain('vendor');
+    });
+
+    it('prefixed at-rules are not blocks anymore', () => {
+        expect(vendor.blocks.map(b => b.query)).toEqual(['.b']);
+    });
+
+    it('comments link to prefixed at-rules', () => {
+        expect(vendor.comments[0].references.statment).toBe(vendor.statments.keyframes[0]);
+    });
+});

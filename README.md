@@ -150,6 +150,8 @@ All at-rules of [MDN](https://developer.mozilla.org/en-US/docs/Web/CSS/Reference
 | Function            | `@function <name>(<params>) { <declarations> }`         | Descriptors       |    ✅   |
 | Document            | `@document <url> { <blocks> }` _(deprecated)_           | Conditional group |    ✅   |
 
+At-rules with vendor prefix (`@-webkit-keyframes`, `@-moz-document`...) are read as the at-rule, with a `vendor` field (ex: `vendor: "-webkit-"`).
+
 see about this statments and others [at-rules here](https://developer.mozilla.org/en-US/docs/Web/CSS/At-rule)
 
 #### Others

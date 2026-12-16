@@ -83,22 +83,25 @@ const StatmentsParser = (Base) => class extends Base {
             const stat = depth == 0 && char == ICSS.AT && this.__statmentAt(css, i)
             if (!stat) { rest += char; i++; continue }
 
-            const [ key, { KEY, LIST } ] = stat
+            const [ key, { KEY, LIST }, vendor ] = stat
             const DELIMITER = this.__statmentDelimiter(css, i, stat[1])
             const end = this.__statmentEnd(css, i, DELIMITER)
+            const start = i + 1 + vendor.length + KEY.length // after `@-webkit-keyframes`
+            const count = this.stats[LIST].length
 
             // statments with a rule class: `new Rule(prelude, body)`
             if (STATMENT_RULES[key] && !this[key.toLowerCase()]) {
                 const open = this.__indexOutside(css, ICSS.BLOCK.BEGIN, i)
                 const isBlock = DELIMITER != ICSS.SEMICOLON && open >= 0 && open < end
-                const prelude = css.slice(i + 1 + KEY.length, isBlock ? open : end).trim()
+                const prelude = css.slice(start, isBlock ? open : end).trim()
                 const body = isBlock ? css.slice(open + 1, end - 1) : null
                 this.stats[LIST].push(new STATMENT_RULES[key](prelude, body))
+                this.__vendor(LIST, count, vendor)
                 i = end + (DELIMITER == ICSS.SEMICOLON ? 1 : 0)
                 continue
             }
 
-            let body = css.slice(i + 1 + KEY.length, end).trim()
+            let body = css.slice(start, end).trim()
 
             if (DELIMITER != ICSS.SEMICOLON) {
                 body = body.replace(/\}$/, '').trim() // statment close
@@ -107,6 +110,7 @@ const StatmentsParser = (Base) => class extends Base {
             }
 
             this[key.toLowerCase()].call(this, body)
+            this.__vendor(LIST, count, vendor)
             i = end + (DELIMITER == ICSS.SEMICOLON ? 1 : 0)
         }
 
@@ -130,9 +134,23 @@ const StatmentsParser = (Base) => class extends Base {
      * @private
      */
     __statmentAt(css, index) {
-        return this.supportedStatments().find(([, stat]) =>
-            css.startsWith(stat.KEY, index + 1) &&
-            !/[a-z0-9-]/i.test(css[index + 1 + stat.KEY.length] || ''))
+        // vendor prefix: `@-webkit-keyframes` is read as `@keyframes`
+        const vendor = ICSS.VENDORS.find(v => css.startsWith(v, index + 1)) || ICSS.EMPTY
+        const from = index + 1 + vendor.length
+
+        const found = this.supportedStatments().find(([, stat]) =>
+            css.startsWith(stat.KEY, from) &&
+            !/[a-z0-9-]/i.test(css[from + stat.KEY.length] || ''))
+        return found ? [ ...found, vendor ] : null
+    }
+
+    /**
+     * set the vendor prefix (ex: `-webkit-`) of the statments added to a list
+     * @private
+     */
+    __vendor(list, from, vendor) {
+        if (vendor == ICSS.EMPTY) return
+        this.stats[list].slice(from).forEach(statment => statment.vendor = vendor)
     }
 
     /**

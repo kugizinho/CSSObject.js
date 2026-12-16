@@ -1,6 +1,17 @@
 # Changelog
 CSSObject.js: A parser CSS in javascript vanilla
 
+## [Unreleased] - 1.7.7 Vendor Prefixes
+
+### Added
+- at-rules with vendor prefix (`@-webkit-keyframes`, `@-moz-document`, `@-o-keyframes`...)
+  are read as the at-rule, with a `vendor` field (ex: `vendor: "-webkit-"`);
+  `vendor` only exists when there is a prefix
+- `ICSS.VENDORS`: `-webkit-`, `-moz-`, `-ms-`, `-o-`
+
+### Fixed
+- prefixed at-rules were read as blocks (ex: query `@-moz-document url-prefix()`)
+
 ## [Unreleased] - 1.7.6 Performance
 
 ### Fixed

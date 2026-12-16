@@ -105,6 +105,9 @@ const ICSS = {
     /** Regex to Functions Characters */
     REGEX_BRACKETS: /\(([^)]+)\)/,
 
+    /** Vendor prefixes of browsers (ex: `@-webkit-keyframes`) */
+    VENDORS: ['-webkit-', '-moz-', '-ms-', '-o-'],
+
     /** Regex Replace to CSS Characters */
     REGEX_REPLACE: (str, obj) => {
         return str.replace(new RegExp(Object.keys(obj).join('|'), 'g'), i => obj[i])

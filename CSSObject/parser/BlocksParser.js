@@ -63,11 +63,19 @@ const BlocksParser = (Base) => class extends Base {
      */
     variables(blocks, statments) {
         let variables = []
+        const variable = (rule, block, statment = null, kind = null) => {
+            const v = new VariableRule(rule.prop, rule.value, block.query, kind)
+            // references (non-enumerable: keeps JSON output the same)
+            Object.defineProperty(v, 'references', {
+                value: { block, rule, statment, usages: [] }, writable: true, configurable: true
+            })
+            return v
+        }
 
         blocks.map(b => {
             let rules = b.rules.filter(r => r.prop.startsWith(ICSS.VARIABLE))
             if (rules.length > 0)
-                rules.map(r => variables.push(new VariableRule(r.prop, r.value, b.query)))
+                rules.map(r => variables.push(variable(r, b)))
         })
 
         Object.entries(statments).map(([stat, statrules]) => {
@@ -75,7 +83,7 @@ const BlocksParser = (Base) => class extends Base {
                 if (blcks.blocks) blcks.blocks.map(b => {
                     let rules = b.rules.filter(r => r.prop.startsWith(ICSS.VARIABLE))
                     if (rules.length > 0) rules.map(r => {
-                        variables.push(new VariableRule(r.prop, r.value, b.query, stat))
+                        variables.push(variable(r, b, blcks, stat))
                     })
                 })
             })
@@ -89,34 +97,21 @@ const BlocksParser = (Base) => class extends Base {
      * @param {string} cssText
      * @returns CommentBlock[]
      */
-     comment(cssText) {
-        let comments = []
-        let comment_block = []
-        const commentblck = (text, line) => {
-            text.split(ICSS.COMMENT.BEGIN)
-                .filter(i => i.trim() != ICSS.EMPTY)
-                .forEach(c => {
-                    let comment = c.split(ICSS.COMMENT.END).shift()
-                    comments.push(new CommentBlock(comment, line))
-                })
+    comment(cssText) {
+        let comments = [], index = 0
+
+        while ((index = cssText.indexOf(ICSS.COMMENT.BEGIN, index)) >= 0) {
+            let end = cssText.indexOf(ICSS.COMMENT.END, index + 2)
+            if (end < 0) end = cssText.length
+
+            let text = cssText.slice(index + 2, end).replace(/\r/g, ICSS.EMPTY)
+            let first = cssText.slice(0, index).split(ICSS.BREAK_LINE).length
+            let last = first + text.split(ICSS.BREAK_LINE).length - 1
+            let line = first == last ? first : Array.from({ length: last - first + 1 }, (_, i) => first + i)
+
+            comments.push(new CommentBlock(text, line, [index, end + 2]))
+            index = end + 2
         }
-
-        cssText.split('\n').forEach((l, i) => {
-            let comment = ICSS.REGEX_REPLACE(l, {'\r': '', '\t': ''})
-            let line = ++i
-
-            if (comment.includes(ICSS.COMMENT.BEGIN)) {
-                if (comment.includes(ICSS.COMMENT.END)) {
-                    commentblck(comment, line)
-                } else { comment_block.push({comment, line}) }
-            } else if (comment_block.length > 0) {
-                if (comment.includes(ICSS.COMMENT.END)) {
-                    comment_block.push({comment, line})
-                    commentblck(comment_block.map(i => i.line).join("\n"), comment_block.map(i => i.n))
-                    comment_block = []
-                } else { comment_block.push({comment, line}) }
-            }
-        })
 
         return comments
     }

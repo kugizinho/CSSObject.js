@@ -200,6 +200,7 @@ See below, the objects and their properties that are returned
   - [QuerieRule](#querie-rule)
 - [Selector](#selector)
     - [Pseudo](#pseudo)
+- [References](#references)
 
 
 #### CSSObject
@@ -335,6 +336,50 @@ Selector:
   value?: string # has if pseudo contains parameters
 ```
 _the type **PseudoEvent** is a custom support of CSSObject not has on CSS language_
+
+#### References
+Blocks, rules, statments, variables and comments have a `references` property, linking them.
+It isn't enumerable (references are circular), so `JSON.stringify` works as before.
+
+```yml
+BlockRule.references:
+  statment: MediaRule | KeyframeRule | null
+  comments: CommentBlock[]
+  variables: VariableRule[] # variables used by the block rules
+  repeated: BlockRule[] # other blocks with the same selector
+  base: BlockRule[] # blocks of the selector without pseudo (`.btn:hover` -> `.btn`)
+  pseudos: BlockRule[] # blocks of the same selector with pseudo (`.btn` -> `.btn:hover`, `.btn@click`)
+
+Rule.references:
+  block: BlockRule | null
+  statment: object | null
+  comments: CommentBlock[]
+  variables: VariableRule[] # closest declaration first
+
+VariableRule.references:
+  block: BlockRule
+  rule: Rule
+  statment: object | null
+  usages: Rule[]
+
+CommentBlock.references:
+  block: BlockRule | null
+  rule: Rule | null # trailing comment (same line) or the next rule
+  statment: object | null
+
+Statment.references: # MediaRule, KeyframeRule, FontfaceRule...
+  blocks: BlockRule[]
+  comments: CommentBlock[]
+```
+
+```javascript
+cssobj.static(":root { --main: red } .btn { color: var(--main) } .btn:hover { color: blue }", style => {
+  const [ root, btn, hover ] = style.blocks
+  btn.references.pseudos       // [ hover ]
+  hover.references.base        // [ btn ]
+  btn.references.variables     // [ VariableRule(--main) ]
+})
+```
 
 
 ## Be a Contributor

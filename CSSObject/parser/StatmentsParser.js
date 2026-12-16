@@ -19,20 +19,62 @@ const StatmentsParser = (Base) => class extends Base {
      */
      statments() {
         this.stats = {}
-        this.css
-            .split(ICSS.AT)
-            .map(blck => {
-                Object.entries(ICSSStatments).map(([key, stat]) => {
-                    if (blck.startsWith(stat.KEY)) {
-                        let stat_block = blck.split(stat.DELIMITER).shift()
-                        this[key.toLowerCase()].call(this, stat_block.replace(stat.KEY, ICSS.EMPTY).trim())
-                        this.css = this.css
-                            .replace(`${ICSS.AT + stat_block + stat.DELIMITER}`, ICSS.EMPTY)
-                    }
-                })
-            })
+        let css = this.css, rest = '', i = 0, depth = 0
 
+        // scan the css counting braces, so `@` inside blocks (like pseudo
+        // events `.btn@click`) and spaced braces (`} }`) don't break statments
+        while (i < css.length) {
+            const char = css[i]
+            if (char == ICSS.BLOCK.BEGIN) depth++
+            if (char == ICSS.BLOCK.END) depth--
+
+            const stat = depth == 0 && char == ICSS.AT && this.__statmentAt(css, i)
+            if (!stat) { rest += char; i++; continue }
+
+            const [ key, { KEY, DELIMITER } ] = stat
+            const end = this.__statmentEnd(css, i, DELIMITER)
+            let body = css.slice(i + 1 + KEY.length, end).trim()
+
+            if (DELIMITER != ICSS.SEMICOLON) {
+                body = body.replace(/\}$/, '').trim() // statment close
+                if (DELIMITER == ICSS.BLOCK.DOUBLE_END)
+                    body = body.replace(/\}$/, '').trim() // last inner block close
+            }
+
+            this[key.toLowerCase()].call(this, body)
+            i = end + (DELIMITER == ICSS.SEMICOLON ? 1 : 0)
+        }
+
+        this.css = rest
         return this.css
+    }
+
+    /**
+     * get the statment that starts at position
+     * @private
+     */
+    __statmentAt(css, index) {
+        return Object.entries(ICSSStatments).find(([, stat]) =>
+            css.startsWith(stat.KEY, index + 1) &&
+            !/[a-z0-9-]/i.test(css[index + 1 + stat.KEY.length] || ''))
+    }
+
+    /**
+     * get the end position of the statment that starts at position
+     * @private
+     */
+    __statmentEnd(css, index, delimiter) {
+        if (delimiter == ICSS.SEMICOLON) {
+            const end = css.indexOf(ICSS.SEMICOLON, index)
+            return end < 0 ? css.length : end
+        }
+
+        let depth = 0
+        for (let i = index; i < css.length; i++) {
+            if (css[i] == ICSS.BLOCK.BEGIN) depth++
+            if (css[i] == ICSS.BLOCK.END && --depth == 0) return i + 1
+        }
+        return css.length
     }
 
     /**

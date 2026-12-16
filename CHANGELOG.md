@@ -1,6 +1,23 @@
 # Changelog
 CSSObject.js: A parser CSS in javascript vanilla
 
+## [Unreleased] - 1.7.0 References
+
+### Added
+- References (`references` property, not enumerable: JSON output stays the same)
+  - reference to commentBlock: comments linked to the next block/statment, the rule
+    of the same line (trailing comment) or the next rule inside a block
+  - reference to blocks of statments: `block.references.statment` and `statment.references.blocks`
+  - reference to variable: `variable.references` (`block`, `rule`, `statment`, `usages`)
+    and `rule.references.variables` (closest declaration first)
+  - references of blocks "repeated" with pseudo: `repeated`, `base` and `pseudos`
+- `baseSelector(selector)` method (`.btn:hover@click` -> `.btn`)
+
+### Fixed
+- Multiline comments (text was the line numbers and they weren't removed from css)
+- Trailing comment creating a fake comment with the rule text
+- Statments parser with `} }` (spaced braces) or `@` inside blocks
+
 ## [1.6.1] - 2021-02-02
 
 ## Added

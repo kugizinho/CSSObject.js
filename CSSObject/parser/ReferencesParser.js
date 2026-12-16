@@ -1,0 +1,325 @@
+import ICSS from "../enums/ICSS.js"
+
+
+/** statment key (as written after `@`) -> statments list name */
+const STATMENTS = {
+    'charset': 'charsets',
+    'import': 'imports',
+    'font-face': 'fontfaces',
+    'keyframes': 'keyframes',
+    'media': 'medias',
+}
+
+/** selectors that make a variable global */
+const GLOBAL_SCOPES = [':root', 'html', '*']
+
+/** trailing pseudos of a selector: `:hover`, `::before`, `:not(.a)`, `@click`, `@keydown(Enter)` */
+const TRAILING_PSEUDOS = /((::?|@)[a-zA-Z-]+(\([^)]*\))?)+$/
+
+
+/**
+ * define a non-enumerable `references` property
+ * (keeps `JSON.stringify` working, references are circular)
+ * @param {object} target
+ * @param {object} references
+ * @returns {object} references
+ */
+/** own rules of a statment (`rules` is a parser method on statments with blocks) */
+const rulesOf = target => Array.isArray(target?.rules) ? target.rules : null
+
+const reference = (target, references) => {
+    if (!target) return null
+    if (!target.references)
+        Object.defineProperty(target, 'references', { value: {}, writable: true, configurable: true })
+
+    return Object.assign(target.references, references)
+}
+
+
+/**
+ * Class ReferencesParser to CSSParser
+ * links comments, statments, variables and blocks between them
+ * @class ReferencesParser
+ */
+const ReferencesParser = (Base) => class extends Base {
+
+    /**
+     * build all references of parsed stylesheet
+     * @param {string} cssText original css text (with comments)
+     */
+    references(cssText) {
+        const blocks = this.__blocksOf()
+
+        blocks.forEach(({ block, statment }) => {
+            reference(block, { statment, comments: [], variables: [], repeated: [], base: [], pseudos: [] })
+            block.rules.forEach(rule => reference(rule, { block, statment, comments: [], variables: [] }))
+        })
+
+        this.__statmentsOf().forEach(({ statment }) => {
+            reference(statment, { blocks: statment.blocks || [], comments: [] })
+            ;(rulesOf(statment) || []).forEach(rule => reference(rule, { block: null, statment, comments: [], variables: [] }))
+        })
+
+        this.__variableReferences(blocks)
+        this.__repeatedReferences(blocks)
+        this.__commentReferences(cssText)
+
+        return this
+    }
+
+    /**
+     * all blocks of stylesheet with their statment
+     * @private
+     * @returns {{block: BlockRule, statment: object|null}[]}
+     */
+    __blocksOf() {
+        const blocks = (this.blocks || []).map(block => ({ block, statment: null }))
+        Object.keys(this.statments || {}).forEach(kind => this.statments[kind].forEach(statment =>
+            (statment.blocks || []).forEach(block => blocks.push({ block, statment }))))
+
+        return blocks
+    }
+
+    /**
+     * all statments of stylesheet with their kind
+     * @private
+     */
+    __statmentsOf() {
+        return Object.entries(this.statments || {})
+            .flatMap(([kind, list]) => list.map(statment => ({ kind, statment })))
+    }
+
+    /**
+     * variable names used in a rule value (`var(--name)`)
+     * @private
+     * @param {*} value rule value (string, array or FunctionRule)
+     * @returns {string[]}
+     */
+    __variablesUsed(value) {
+        if (value == null) return []
+        if (Array.isArray(value)) return value.flatMap(v => this.__variablesUsed(v))
+        if (typeof value == 'object') {
+            const inner = this.__variablesUsed(value.value)
+            if (value.name == 'var') {
+                const first = Array.isArray(value.value) ? value.value[0] : value.value
+                if (typeof first == 'string' && first.trim().startsWith(ICSS.VARIABLE))
+                    return [first.trim(), ...inner.filter(v => v != first.trim())]
+            }
+            return inner
+        }
+        return (String(value).match(/var\(\s*(--[\w-]+)/g) || []).map(v => v.replace(/var\(\s*/, ICSS.EMPTY))
+    }
+
+    /**
+     * reference to variable:
+     * - `variable.references` -> { block, rule, statment, usages }
+     * - `rule.references.variables` -> declarations of the variables used (closest first)
+     * @private
+     */
+    __variableReferences(blocks) {
+        const variables = this.variables || []
+        variables.forEach(v => reference(v, { usages: [] }))
+
+        const rules = [
+            ...blocks.flatMap(({ block }) => block.rules),
+            ...this.__statmentsOf().flatMap(({ statment }) => rulesOf(statment) || []),
+        ]
+
+        rules.forEach(rule => {
+            const names = [...new Set(this.__variablesUsed(rule.value))]
+            const { block, statment } = rule.references
+
+            const distance = v => {
+                if (v.references.block == block) return 0
+                if (v.references.statment == statment && v.scope == block?.query) return 1
+                if (GLOBAL_SCOPES.includes(v.scope) && !v.references.statment) return 2
+                if (GLOBAL_SCOPES.includes(v.scope)) return 3
+                return 4
+            }
+
+            names.forEach(name => variables
+                .filter(v => v.name == name)
+                .sort((a, b) => distance(a) - distance(b))
+                .forEach(v => {
+                    rule.references.variables.push(v)
+                    v.references.usages.push(rule)
+                    if (block && !block.references.variables.includes(v)) block.references.variables.push(v)
+                }))
+        })
+    }
+
+    /**
+     * base selector without trailing pseudos (`.btn:hover@click` -> `.btn`)
+     * @param {string} selector
+     * @returns {string}
+     */
+    baseSelector(selector) {
+        return selector.trim().replace(TRAILING_PSEUDOS, ICSS.EMPTY).trim()
+    }
+
+    /**
+     * references of blocks "repeated" and with pseudo:
+     * - `repeated` -> other blocks with the same selector
+     * - `base` -> blocks of the selector without pseudo (`.btn:hover` -> `.btn`)
+     * - `pseudos` -> blocks of the same selector with pseudo (`.btn` -> `.btn:hover`, `.btn@click`)
+     * @private
+     */
+    __repeatedReferences(blocks) {
+        // keyframe selectors (`from`, `50%`) belong to their animation only
+        const list = blocks.filter(({ statment }) => !(statment && statment.name && !statment.query))
+        const selectorsOf = block => block.selectors.map(s => s.name.trim())
+        const add = (array, block) => { if (!array.includes(block)) array.push(block) }
+
+        list.forEach(({ block }) => {
+            const own = selectorsOf(block)
+            const bases = own.map(s => this.baseSelector(s))
+
+            list.forEach(({ block: other }) => {
+                if (other == block) return
+                const others = selectorsOf(other)
+
+                if (others.some(s => own.includes(s))) add(block.references.repeated, other)
+
+                own.forEach((s, i) => {
+                    if (bases[i] != s && bases[i] != ICSS.EMPTY && others.includes(bases[i]))
+                        add(block.references.base, other)
+                })
+
+                others.forEach(s => {
+                    const base = this.baseSelector(s)
+                    if (base != s && own.includes(base)) add(block.references.pseudos, other)
+                })
+            })
+        })
+    }
+
+    /**
+     * reference to comment block:
+     * - inside a block: the rule on the same line (trailing comment) or the next rule
+     * - outside: the next block or statment
+     * - `comment.references` -> { block, rule, statment }
+     * - `block.references.comments`, `rule.references.comments`, `statment.references.comments`
+     * @private
+     */
+    __commentReferences(cssText) {
+        const comments = this.comments || []
+        if (!cssText || comments.length == 0) return
+        comments.forEach(c => reference(c, { block: null, rule: null, statment: null }))
+
+        const normalize = text => ICSS.REGEX_REPLACE(text, { '\n': '', '\r': '', '\t': '', '  ': '' }).trim()
+        const lineOf = index => cssText.slice(0, index).split(ICSS.BREAK_LINE).length
+
+        // parsed objects, consumed in document order
+        const queues = {}
+        this.__statmentsOf().forEach(({ kind, statment }) => (queues[kind] = queues[kind] || []).push(statment))
+        const topBlocks = [...(this.blocks || [])]
+        const takeBlock = (list, query) => {
+            const i = list.findIndex(b => b.query == query)
+            return i < 0 ? null : list.splice(0, i + 1).pop()
+        }
+        const takeRule = (rules, prop) => {
+            const i = rules.findIndex(r => r.prop == prop)
+            return i < 0 ? null : rules.splice(0, i + 1).pop()
+        }
+
+        // scanner state
+        const stack = []               // { type: 'block'|'statment', target, rules, lastRule, lastLine, blocks }
+        const waitingNext = []         // comments waiting the next block/statment of a level
+        let pending = '', commentIndex = 0, i = 0
+
+        const link = (comment, { block = null, rule = null, statment = null }) => {
+            if (!comment) return
+            Object.assign(comment.references, { block, rule, statment })
+            ;[block, rule, statment].forEach(t => t && t.references && t.references.comments.push(comment))
+        }
+        const parentStatment = () => [...stack].reverse().find(s => s.type == 'statment')?.target || null
+        const flushWaiting = (depth, target) => {
+            for (let w = waitingNext.length - 1; w >= 0; w--) {
+                if (waitingNext[w].depth != depth) continue
+                const { comment, kind } = waitingNext.splice(w, 1)[0]
+                if (kind == 'rule') link(comment, { block: target.block, rule: target.rule, statment: target.statment })
+                else link(comment, target)
+            }
+        }
+        const closeDeclaration = () => {
+            const top = stack[stack.length - 1]
+            const text = normalize(pending)
+            pending = ''
+            if (!top || !text.includes(ICSS.DOTS) || top.rules == null) return
+            const prop = text.split(ICSS.DOTS).shift().trim()
+            const rule = takeRule(top.rules, prop)
+            if (!rule) return
+            top.lastRule = rule
+            top.lastLine = lineOf(i)
+            flushWaiting(stack.length, { block: top.type == 'block' ? top.target : null, rule, statment: top.type == 'statment' ? top.target : parentStatment() })
+        }
+
+        while (i < cssText.length) {
+            if (cssText.startsWith(ICSS.COMMENT.BEGIN, i)) {
+                const comment = comments[commentIndex++]
+                const end = comment?.offset ? comment.offset[1] : (cssText.indexOf(ICSS.COMMENT.END, i) + 2 || cssText.length)
+                const top = stack[stack.length - 1]
+
+                if (top && top.rules != null) {
+                    // inside rules: trailing comment of last rule, or comment of the next rule
+                    const sameLine = top.lastRule && top.lastLine == lineOf(i) && normalize(pending) == ''
+                    const statment = top.type == 'statment' ? top.target : parentStatment()
+                    const block = top.type == 'block' ? top.target : null
+                    if (sameLine) link(comment, { block, rule: top.lastRule, statment })
+                    else waitingNext.push({ comment, depth: stack.length, kind: 'rule', fallback: { block, statment } })
+                } else {
+                    waitingNext.push({ comment, depth: stack.length, kind: 'next' })
+                }
+
+                i = end
+                continue
+            }
+
+            const char = cssText[i]
+
+            if (char == ICSS.BLOCK.BEGIN) {
+                const prelude = normalize(pending)
+                pending = ''
+                const top = stack[stack.length - 1]
+
+                if (prelude.startsWith(ICSS.AT)) {
+                    const key = Object.keys(STATMENTS).find(k => prelude.startsWith(ICSS.AT + k))
+                    const statment = key ? (queues[STATMENTS[key]] || []).shift() || null : null
+                    const entry = { type: 'statment', target: statment, blocks: statment?.blocks ? [...statment.blocks] : null, rules: rulesOf(statment) ? [...rulesOf(statment)] : null }
+                    stack.push(entry)
+                    flushWaiting(stack.length - 1, { statment })
+                } else {
+                    const list = top ? (top.blocks || []) : topBlocks
+                    const block = takeBlock(list, prelude)
+                    stack.push({ type: 'block', target: block, rules: block ? [...block.rules] : [] })
+                    flushWaiting(stack.length - 1, { block, statment: block?.references?.statment || parentStatment() })
+                }
+            } else if (char == ICSS.BLOCK.END) {
+                closeDeclaration()
+                // comments waiting a next rule that never came: link to the block itself
+                for (let w = waitingNext.length - 1; w >= 0; w--)
+                    if (waitingNext[w].depth == stack.length && waitingNext[w].kind == 'rule') {
+                        const { comment, fallback } = waitingNext.splice(w, 1)[0]
+                        link(comment, fallback)
+                    }
+                stack.pop()
+            } else if (char == ICSS.SEMICOLON) {
+                const top = stack[stack.length - 1]
+                if (top && top.rules != null) closeDeclaration()
+                else {
+                    // statment without block (`@import`, `@charset`)
+                    const prelude = normalize(pending)
+                    pending = ''
+                    const key = Object.keys(STATMENTS).find(k => prelude.startsWith(ICSS.AT + k))
+                    if (key) flushWaiting(stack.length, { statment: (queues[STATMENTS[key]] || []).shift() || null })
+                }
+            } else {
+                pending += char
+            }
+            i++
+        }
+    }
+}
+
+
+export default ReferencesParser

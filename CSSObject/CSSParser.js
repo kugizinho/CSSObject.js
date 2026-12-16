@@ -1,4 +1,5 @@
 import StatmentsParser from "./parser/StatmentsParser.js"
+import ReferencesParser from "./parser/ReferencesParser.js"
 import BlocksParser from "./parser/BlocksParser.js"
 import ParserBlock from "./parser/ParserBlock.js"
 import ICSS from "./enums/ICSS.js"
@@ -8,7 +9,7 @@ import ICSS from "./enums/ICSS.js"
  * Parser CSS to CSSObject
  * @class CSS Parser
  */
-class CSSParser extends StatmentsParser(BlocksParser(ParserBlock)) {
+class CSSParser extends ReferencesParser(StatmentsParser(BlocksParser(ParserBlock))) {
 
     /**
      * Initialize CSSParser
@@ -36,6 +37,7 @@ class CSSParser extends StatmentsParser(BlocksParser(ParserBlock)) {
             .map(b => this.block(b))
 
         this.variables = this.variables(this.blocks, this.stats)
+        this.references(style)
         return this
     }
 
@@ -45,8 +47,8 @@ class CSSParser extends StatmentsParser(BlocksParser(ParserBlock)) {
      * @returns string
      */
     clean(cssText) {
-        let css = ICSS.REGEX_REPLACE(cssText, {'\n': '', '\r': '', '\t': '', '  ': ''})
-        this.comments.map(c => css = css.replace(c.toString(), ICSS.EMPTY))
+        let css = cssText.replace(/\/\*[\s\S]*?(\*\/|$)/g, ICSS.EMPTY)
+        css = ICSS.REGEX_REPLACE(css, {'\n': '', '\r': '', '\t': '', '  ': ''})
         
         return css.trim()
     }

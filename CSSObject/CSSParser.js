@@ -32,7 +32,7 @@ class CSSParser extends ReferencesParser(StatmentsParser(BlocksParser(ParserBloc
     parse(style) {
         this.comments = this.comment(style)
         this.css = this.clean(style)
-        this.blocks = ICSS.SPLIT_SAFE(this.statments(), ICSS.BLOCK.END)
+        this.blocks = ICSS.SPLIT_BLOCKS(this.statments())
             .filter(i => i.trim() != "")
             .map(b => this.block(b))
 
@@ -62,6 +62,7 @@ class CSSParser extends ReferencesParser(StatmentsParser(BlocksParser(ParserBloc
 
 // groups read their body with the full parser (nested blocks and statments)
 GroupRule.Parser = CSSParser
+BlocksParser.Parser = CSSParser
 
 
 export default CSSParser

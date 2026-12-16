@@ -41,7 +41,7 @@ class GroupRule extends BlocksParser(ParserBlock) {
         // the full parser reads nested blocks and statments (ex: `@media` inside `@supports`)
         const Parser = GroupRule.Parser
         if (!Parser) {
-            this.blocks = ICSS.SPLIT_SAFE(body, ICSS.BLOCK.END)
+            this.blocks = ICSS.SPLIT_BLOCKS(body)
                 .filter(b => b.trim() != ICSS.EMPTY)
                 .map(b => this.block(b))
             return

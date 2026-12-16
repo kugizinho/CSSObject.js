@@ -85,26 +85,30 @@ describe('Rule values', () => {
 });
 
 describe('Selectors', () => {
+    const simples = s => s.compounds.map(c => c.simpleSelectors.map(x => x.name));
+
     it('commas inside :is() and spaces inside attributes', () => {
         expect(new Stylesheet(':is(.a, .b) p { color: red }').blocks[0].selectors.map(s => s.name)).toEqual([':is(.a, .b) p']);
-        expect(new Selector('a[title="x y"]').hasCombiner).toBe(false);
+        expect(simples(new Selector('a[title="x y"]'))).toEqual([['a', '[title="x y"]']]);
     });
 
-    it('type by the first character', () => {
-        expect(new Selector('a:hover').type).toBe('HTMLSelector');
-        expect(new Selector('h1').type).toBe('HTMLSelector');
-        expect(new Selector('::before').type).toBe('PseudoElementSelector');
-        expect(new Selector(':root').type).toBe('PseudoSelector');
-        expect(new Selector('&:hover').type).toBe('NestingSelector');
-        expect(new Selector('50%').type).toBe('PercentageSelector');
+    it('simple selector type by the first character', () => {
+        const type = q => new Selector(q).compounds[0].simpleSelectors[0].type;
+        expect(type('a:hover')).toBe('HTMLSelector');
+        expect(type('h1')).toBe('HTMLSelector');
+        expect(type('::before')).toBe('PseudoElementSelector');
+        expect(type(':root')).toBe('PseudoSelector');
+        expect(type('&:hover')).toBe('NestingSelector');
+        expect(type('50%')).toBe('PercentageSelector');
     });
 
-    it('pseudos of any selector', () => {
-        expect(new Selector('a:hover').pseudo).toEqual({ name: ':hover', type: 'PseudoClass' });
-        expect(new Selector('#id.class:hover').pseudo.name).toBe(':hover');
-        expect(new Selector('li:nth-child(2n+1)').pseudo).toEqual({ name: ':nth-child', value: '2n+1', type: 'PseudoClass' });
-        expect(new Selector('a:hover::before').pseudo.map(p => p.type)).toEqual(['PseudoClass', 'PseudoElement']);
-        expect(new Selector('.btn@click').pseudo.type).toBe('PseudoEvent');
+    it('pseudos of any selector, in their compound', () => {
+        const pseudo = q => new Selector(q).compounds.at(-1).pseudo;
+        expect(pseudo('a:hover')).toEqual({ name: ':hover', type: 'PseudoClass' });
+        expect(pseudo('#id.class:hover').name).toBe(':hover');
+        expect(pseudo('li:nth-child(2n+1)')).toEqual({ name: ':nth-child', value: '2n+1', type: 'PseudoClass' });
+        expect(pseudo('a:hover::before').map(p => p.type)).toEqual(['PseudoClass', 'PseudoElement']);
+        expect(pseudo('.btn@click').type).toBe('PseudoEvent');
     });
 });
 

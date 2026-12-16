@@ -24,7 +24,7 @@ class KeyframeRule extends BlocksParser(ParserBlock) {
     }
 
     set keyframe(values) {
-        let blcks = ICSS.SPLIT_SAFE(values, ICSS.BLOCK.END)
+        let blcks = ICSS.SPLIT_BLOCKS(values)
         this.blocks = blcks.map(b => this.block(b.trim()))
     }
 

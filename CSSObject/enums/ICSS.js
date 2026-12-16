@@ -156,6 +156,42 @@ const ICSS = {
     },
 
     /**
+     * Split Blocks: split css by blocks, counting braces (nested blocks stay inside)
+     * each item is `query{body` (without the closing brace)
+     *
+     *   '.a { b: c; &:hover { d: e } } .f { g: h }'
+     *     -> ['.a { b: c; &:hover { d: e } ', ' .f { g: h ']
+     *
+     * @param {string} text
+     * @returns {string[]}
+     */
+    SPLIT_BLOCKS: (text) => {
+        const items = []
+        let current = '', quote = null, depth = 0
+
+        for (let i = 0; i < text.length; i++) {
+            const char = text[i]
+
+            if (quote) {
+                current += char
+                if (char == '\\') { current += text[++i] || ''; continue }
+                if (char == quote) quote = null
+                continue
+            }
+            if (char == '"' || char == "'") quote = char
+            if (char == '{') depth++
+            if (char == '}') {
+                if (depth == 0) continue
+                if (--depth == 0) { items.push(current); current = ''; continue }
+            }
+            current += char
+        }
+
+        if (current.trim() != '') items.push(current)
+        return items
+    },
+
+    /**
      * Normalize spaces: break-lines, tabs and many spaces become one space,
      * except inside quotes
      * @param {string} text

@@ -46,8 +46,11 @@ const ReferencesParser = (Base) => class extends Base {
     references(cssText) {
         const blocks = this.__blocksOf()
 
-        blocks.forEach(({ block, statment }) => {
-            reference(block, { statment, comments: [], variables: [], repeated: [], base: [], pseudos: [] })
+        blocks.forEach(({ block, statment, parent }) => {
+            reference(block, {
+                statment, parent, children: block.blocks || [],
+                comments: [], variables: [], repeated: [], base: [], pseudos: [],
+            })
             block.rules.forEach(rule => reference(rule, { block, statment, comments: [], variables: [] }))
         })
 
@@ -69,11 +72,33 @@ const ReferencesParser = (Base) => class extends Base {
      * @returns {{block: BlockRule, statment: object|null}[]}
      */
     __blocksOf() {
-        const blocks = (this.blocks || []).map(block => ({ block, statment: null }))
-        this.__statmentsOf(true).forEach(({ statment }) =>
-            (statment.blocks || []).forEach(block => blocks.push({ block, statment })))
+        return this.__walk().blocks
+    }
 
-        return blocks
+    /**
+     * walk all blocks and statments: nested blocks (css nesting),
+     * statments inside groups and statments inside blocks
+     * @private
+     * @returns {{blocks: {block, statment, parent}[], statments: {kind, statment}[]}}
+     */
+    __walk() {
+        const blocks = [], statments = []
+
+        const visitBlocks = (list, statment, parent) => (list || []).forEach(block => {
+            blocks.push({ block, statment, parent })
+            visitBlocks(block.blocks, statment, block)
+            visitStatments(block.statments, block)
+        })
+        const visitStatments = (lists, parent = null) => Object.keys(lists || {}).forEach(kind =>
+            lists[kind].forEach(statment => {
+                statments.push({ kind, statment })
+                visitBlocks(statment.blocks, statment, parent)
+                visitStatments(statment.statments, parent)
+            }))
+
+        visitBlocks(this.blocks, null, null)
+        visitStatments(this.statments)
+        return { blocks, statments }
     }
 
     /**
@@ -89,11 +114,10 @@ const ReferencesParser = (Base) => class extends Base {
      * all statments of stylesheet with their kind
      * @private
      */
-    __statmentsOf(nested = false, statments = this.statments) {
-        return Object.keys(statments || {}).flatMap(kind => statments[kind].flatMap(statment => [
-            { kind, statment },
-            ...(nested && statment.statments ? this.__statmentsOf(true, statment.statments) : []),
-        ]))
+    __statmentsOf(nested = false) {
+        if (nested) return this.__walk().statments
+        return Object.keys(this.statments || {}).flatMap(kind =>
+            this.statments[kind].map(statment => ({ kind, statment })))
     }
 
     /**
@@ -220,11 +244,9 @@ const ReferencesParser = (Base) => class extends Base {
         const queuesOf = statments => Object.fromEntries(Object.keys(statments || {})
             .map(kind => [kind, [...statments[kind]]]))
         const queues = queuesOf(this.statments)
-        // statments are taken from the parent statment (nested) or the stylesheet;
-        // a statment inside a block (css nesting) isn't parsed
+        // statments are taken from the parent (statment or block) or the stylesheet
         const takeStatment = key => {
             const top = stack[stack.length - 1]
-            if (top && top.type == 'block') return null
             const from = top ? top.queues : queues
             return (from?.[STATMENTS[key]] || []).shift() || null
         }
@@ -322,17 +344,24 @@ const ReferencesParser = (Base) => class extends Base {
                 } else {
                     const list = top ? (top.blocks || []) : topBlocks
                     const block = takeBlock(list, prelude)
-                    stack.push({ type: 'block', target: block, rules: block ? [...block.rules] : [] })
+                    stack.push({
+                        type: 'block', target: block, rules: block ? [...block.rules] : [],
+                        blocks: block?.blocks ? [...block.blocks] : [],  // nested blocks (css nesting)
+                        queues: queuesOf(block?.statments),               // statments inside the block
+                    })
                     flushWaiting(stack.length - 1, { block, statment: block?.references?.statment || parentStatment() })
                 }
             } else if (char == ICSS.BLOCK.END) {
                 closeDeclaration()
-                // comments waiting a next rule that never came: link to the block itself
-                for (let w = waitingNext.length - 1; w >= 0; w--)
-                    if (waitingNext[w].depth == stack.length && waitingNext[w].kind == 'rule') {
-                        const { comment, fallback } = waitingNext.splice(w, 1)[0]
-                        link(comment, fallback)
-                    }
+                // comments waiting something that never came: link to the block/statment itself
+                const closing = stack[stack.length - 1]
+                for (let w = waitingNext.length - 1; w >= 0; w--) {
+                    if (waitingNext[w].depth != stack.length) continue
+                    const { comment, kind, fallback } = waitingNext.splice(w, 1)[0]
+                    if (kind == 'rule') link(comment, fallback)
+                    else if (closing?.type == 'statment') link(comment, { statment: closing.target })
+                    else if (closing) link(comment, { block: closing.target, statment: parentStatment() })
+                }
                 stack.pop()
             } else if (char == ICSS.SEMICOLON) {
                 const top = stack[stack.length - 1]

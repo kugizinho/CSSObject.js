@@ -35,7 +35,16 @@
     FromKeyframeSelector: "from",
 
     /** To Keyframe Selector Type */
-    ToKeyframeSelector: "to"
+    ToKeyframeSelector: "to",
+
+    /** a selector with only one simple selector (ex: `.card`, `.card:hover`) */
+    SimpleSelector: null,
+
+    /** two or more simple selectors together (ex: `div.card`), see `simpleSelectors` */
+    CompoundSelector: null,
+
+    /** compounds separated by combiners (ex: `nav > .card`), see `compounds` */
+    ComplexSelector: null,
 
 }
 

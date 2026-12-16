@@ -33,8 +33,13 @@ export const localExpected =  {
             selectors: [
                 {
                     name: '*',
-                    type: 'UniversalSelector',
-                    hasCombiner: false,
+                    type: 'SimpleSelector',
+                    compounds: [
+                        {
+                            combiner: null,
+                            simpleSelectors: [{ name: '*', type: 'UniversalSelector' }],
+                        },
+                    ],
                 },
             ],
             rules: [
@@ -51,8 +56,13 @@ export const localExpected =  {
             selectors: [
                 {
                     name: 'body',
-                    type: 'HTMLSelector',
-                    hasCombiner: false,
+                    type: 'SimpleSelector',
+                    compounds: [
+                        {
+                            combiner: null,
+                            simpleSelectors: [{ name: 'body', type: 'HTMLSelector' }],
+                        },
+                    ],
                 },
             ],
             rules: [
@@ -103,8 +113,13 @@ export const externalExpected =  {
             selectors: [
                 {
                     name: '*',
-                    type: 'UniversalSelector',
-                    hasCombiner: false,
+                    type: 'SimpleSelector',
+                    compounds: [
+                        {
+                            combiner: null,
+                            simpleSelectors: [{ name: '*', type: 'UniversalSelector' }],
+                        },
+                    ],
                 },
             ],
             rules: [
@@ -121,8 +136,13 @@ export const externalExpected =  {
             selectors: [
                 {
                     name: 'body',
-                    type: 'HTMLSelector',
-                    hasCombiner: false,
+                    type: 'SimpleSelector',
+                    compounds: [
+                        {
+                            combiner: null,
+                            simpleSelectors: [{ name: 'body', type: 'HTMLSelector' }],
+                        },
+                    ],
                 },
             ],
             rules: [

@@ -1,6 +1,28 @@
 # Changelog
 CSSObject.js: A parser CSS in javascript vanilla
 
+## [Unreleased] - 1.7.5 Selectors & Nesting
+
+### Changed (breaking)
+- `Selector` has a new structure: `compounds` (chain of compounds), each one with
+  `combiner`, `simpleSelectors` and `pseudo` ([MDN](https://developer.mozilla.org/en-US/docs/Web/CSS/CSS_selectors/Selector_structure))
+- `Selector.type` is `SimpleSelector`, `CompoundSelector` or `ComplexSelector`;
+  the type of each part (`ClassSelector`, `IDSelector`...) is in `simpleSelectors`
+- `Selector.hasCombiner`, `Selector.combiner`, `Selector.selectors` and `Selector.pseudo` removed
+  (`pseudo` is in each compound)
+
+### Added
+- CSS Nesting: `BlockRule.nesting`, `children`, `blocks`, `statments` (at-rules inside a block)
+  and `nested`; selectors of nested blocks are resolved with the parent (`&:hover` -> `.card:hover`)
+- `SimpleSelector.inherited` marks parts that came from the parent block
+- `Selector.nest(parent, child)` and `ICSS.SPLIT_BLOCKS(text)` (split by blocks counting braces)
+- `ISelector.SimpleSelector`, `CompoundSelector` and `ComplexSelector` (`null`, defined by structure)
+- references `parent` and `children` of blocks; nested blocks in all references
+- compound selectors split in simple selectors (`div#app.card[data-x]`)
+
+### Fixed
+- comments without a next block/rule are linked to their block or statment
+
 ## [Unreleased] - 1.7.3 Split Safe
 
 ### Added

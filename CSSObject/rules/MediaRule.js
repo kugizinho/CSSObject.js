@@ -26,7 +26,7 @@ class MediaRule extends ConditionalGroupRule {
 
     set media({query, blocks}) {
         this.querie = query
-        this.blocks = ICSS.SPLIT_SAFE(blocks, ICSS.BLOCK.END)
+        this.blocks = ICSS.SPLIT_BLOCKS(blocks)
             .map(b => this.block(b))
     }
 

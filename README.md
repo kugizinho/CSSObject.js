@@ -156,6 +156,7 @@ see about this statments and others [at-rules here](https://developer.mozilla.or
 | Data URI | `data:[<media-type>];[base64],<data>` | ✅ |
 | --- | --- | --- |
 | Comment | `/*<text>*/` | ✅ |
+| CSS Nesting | `.a { &:hover { } .b { } @media (...) { } }` | ✅ |
 
 <!-- Structure Project and Folders -->
 ## Structure
@@ -293,9 +294,23 @@ Stylesheet:
 ##### Block Rule
 ```yml
 BlockRule:
-  query: string
-  selectors: Selector[]
+  query: string # as written (nested block: `&:hover`)
+  selectors: Selector[] # nested block: resolved with the parent (`.card:hover`)
   rules: Rule[]
+  nesting?: true # has nested blocks or at-rules (css nesting)
+  children?: string[] # queries of nested blocks, as written
+  blocks?: BlockRule[] # nested blocks
+  statments?: object # at-rules inside the block (ex: `@media`), resolved with the parent
+  nested?: true # is inside another block
+```
+
+```css
+.card {
+  color: red;
+  &:hover { color: blue; }      /* .card:hover */
+  .title { font-weight: bold; } /* .card .title */
+  .dark & { color: white; }     /* .dark .card */
+}
 ```
 
 ##### Comment Block
@@ -401,18 +416,46 @@ QuerieRule:
 ```
 
 #### Selector
+Every selector has the same structure: a chain of compounds ([MDN: selector structure](https://developer.mozilla.org/en-US/docs/Web/CSS/CSS_selectors/Selector_structure)).
 ```yml
 Selector:
   name: string
-  type: 'UniversalSelector' | 'IDSelector' | 'ClassSelector' | 'AttrSelector' | 'PseudoSelector' | 'HTMLSelector'
-  hasCombiner: boolean
-  pseudo?: Pseudo # has if `hasCombiner` is `false`
-  selectors?: Selector[] # has if `hasCombiner` is `true`
+  type: 'SimpleSelector' | 'CompoundSelector' | 'ComplexSelector'
+  compounds: Compound[] # the styled element is always the last one
+
+Compound:
+  combiner: null | 'DescendantSelector' | 'ChildSelector' | 'AdjacentSibling' | 'GeneralSibling' | 'ColumnCombiner'
+  simpleSelectors: SimpleSelector[]
+  pseudo?: Pseudo | Pseudo[]
+
+SimpleSelector:
+  name: string
+  type: 'UniversalSelector' | 'HTMLSelector' | 'IDSelector' | 'ClassSelector' | 'AttrSelector' | 'PseudoSelector'
+      | 'PseudoElementSelector' | 'NestingSelector' | 'PercentageSelector' | 'FromKeyframeSelector' | 'ToKeyframeSelector'
+  inherited?: true # came from the parent block (css nesting)
+```
+
+```javascript
+// 'nav > div.card:hover'
+{
+  name: "nav > div.card:hover",
+  type: "ComplexSelector",
+  compounds: [
+    { combiner: null, simpleSelectors: [{ name: "nav", type: "HTMLSelector" }] },
+    { combiner: "ChildSelector",
+      simpleSelectors: [{ name: "div", type: "HTMLSelector" }, { name: ".card", type: "ClassSelector" }],
+      pseudo: { name: ":hover", type: "PseudoClass" } }
+  ]
+}
+
+for (const compound of selector.compounds)
+  for (const simple of compound.simpleSelectors)
+    console.log(compound.combiner, simple.name, simple.type)
 ```
 
 ##### Pseudo
 ```yml
-Selector:
+Pseudo:
   name: string
   type: 'PseudoClass' | 'PseudoElement' | 'PseudoEvent'
   value?: string # has if pseudo contains parameters
@@ -426,6 +469,8 @@ It isn't enumerable (references are circular), so `JSON.stringify` works as befo
 ```yml
 BlockRule.references:
   statment: MediaRule | KeyframeRule | null
+  parent: BlockRule | null # css nesting
+  children: BlockRule[] # css nesting
   comments: CommentBlock[]
   variables: VariableRule[] # variables used by the block rules
   repeated: BlockRule[] # other blocks with the same selector

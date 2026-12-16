@@ -9,38 +9,25 @@ import IPseudo from "../enums/IPseudo.js"
  class Pseudo {
 
     /**
-     * Pseudo contructor
+     * Pseudo constructor
+     *   ':hover'        -> { name: ':hover', type: 'PseudoClass' }
+     *   ':not(.a)'      -> { name: ':not', type: 'PseudoClass', value: '.a' }
+     *   '::before'      -> { name: '::before', type: 'PseudoElement' }
+     *   '@click'        -> { name: '@click', type: 'PseudoEvent' }
      * @param {string} pseudo pseudo name
      */
     constructor(pseudo) {
-        this.pseudo = pseudo
+        this.name = pseudo
 
-        return this
-    }
+        // from the first `(` to the last `)` (ex: `:is(:not(.a))` -> `:not(.a)`)
+        if (pseudo.includes(ICSS.BRACKET.BEGIN)) {
+            this.value = pseudo.slice(pseudo.indexOf(ICSS.BRACKET.BEGIN) + 1, pseudo.lastIndexOf(ICSS.BRACKET.END))
+            this.name = pseudo.replace(`(${this.value})`, '')
+        }
 
-    /**
-     * Set pseudo name and type
-     * @param {string} value
-     */
-    set pseudo(value) {
-        this.name = value, this.values = value
-        Object.entries(IPseudo).map(([pseudo, char]) => {
-            if (value.substring(0, 2).replace(/[a-z]/, '') == char)
-                this.type = pseudo
+        Object.entries(IPseudo).forEach(([type, char]) => {
+            if (pseudo.substring(0, 2).replace(/[a-z]/, '') == char) this.type = type
         })
-    }
-
-    /**
-     * Set pseudo value
-     * @param {string} value
-     */
-    set values(values) {
-        if (values.includes(ICSS.BRACKET.BEGIN)) {
-            // from the first `(` to the last `)` (ex: `:is(:not(.a))` -> `:not(.a)`)
-            this.value = values.slice(values.indexOf(ICSS.BRACKET.BEGIN) + 1, values.lastIndexOf(ICSS.BRACKET.END))
-
-            this.name = this.name.replace(`(${this.value})`, '')
-        } else { delete this.value }
     }
 
 }

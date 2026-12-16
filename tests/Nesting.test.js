@@ -124,7 +124,7 @@ describe('CSS Nesting in blocks', () => {
     });
 
     it('at-rules inside a block are resolved with the parent', () => {
-        const media = card.statments.medias[0];
+        const media = card.statements.medias[0];
         expect(media.query).toBe('(min-width: 600px)');
         expect(media.blocks[0].query).toBe('.card');
         expect(media.blocks[0].rules[0].prop).toBe('padding');
@@ -135,7 +135,7 @@ describe('CSS Nesting in blocks', () => {
     });
 
     it('nesting inside @media', () => {
-        const media = new Stylesheet('@media print { .card { & .x { color: black } } }').statments.medias[0];
+        const media = new Stylesheet('@media print { .card { & .x { color: black } } }').statements.medias[0];
         expect(media.blocks[0].blocks[0].selectors[0].name).toBe('.card .x');
     });
 
@@ -143,7 +143,7 @@ describe('CSS Nesting in blocks', () => {
         expect(hover.references.parent).toBe(card);
         expect(card.references.children).toEqual([hover, title]);
         expect(card.references.parent).toBeNull();
-        expect(card.statments.medias[0].blocks[0].references.parent).toBe(card);
+        expect(card.statements.medias[0].blocks[0].references.parent).toBe(card);
     });
 
     it('nested blocks in references of pseudos, repeated and variables', () => {

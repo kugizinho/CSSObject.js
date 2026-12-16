@@ -1,19 +1,20 @@
-import StatmentRule from "./groups/StatmentRule.js"
+import StatementRule from "./groups/StatementRule.js"
 
 
 /**
  * Class CharsetRule
+ * `@charset "UTF-8";`
+ * @see https://developer.mozilla.org/en-US/docs/Web/CSS/Reference/At-rules/@charset
  * @class CharsetRule
  */
-class CharsetRule extends StatmentRule {
+class CharsetRule extends StatementRule {
 
     /**
-     * Initialize CharsetRule
-     * @param {string} charset
+     * read the charset (without quotes)
+     * @param {string} prelude
      */
-    constructor(charset) {
-        super()
-        this.type = charset
+    header(prelude) {
+        this.type = prelude.replaceAll('"', '')
     }
 
 }

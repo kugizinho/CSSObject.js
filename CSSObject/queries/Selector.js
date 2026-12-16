@@ -1,4 +1,5 @@
 import ICSS from "../enums/ICSS.js"
+import { splitSafe } from "../utils/Text.js"
 import ICombiner from "../enums/ICombiner.js"
 import ISelector from "../enums/ISelector.js"
 import Pseudo from "../queries/Pseudo.js"
@@ -33,24 +34,8 @@ import Pseudo from "../queries/Pseudo.js"
      * @returns Selector
      */
     constructor(selector, compounds = null) {
-        if (compounds) {
-            this.name = selector
-            this.type = Selector.typeOf(compounds)
-            this.compounds = compounds
-            return this
-        }
-
-        this.selector = selector
-        return this
-    }
-
-    /**
-     * set selector property
-     * @param {string} value new value
-     */
-    set selector(value) {
-        this.name = value
-        const compounds = this.__chain(value.trim())
+        this.name = selector
+        compounds = compounds || this.__chain(selector.trim())
         this.type = Selector.typeOf(compounds)
         this.compounds = compounds
     }
@@ -238,7 +223,7 @@ import Pseudo from "../queries/Pseudo.js"
             return chain
         })
 
-        const name = ICSS.SPLIT_SAFE(text, '&').join(parent.name)
+        const name = splitSafe(text, '&').join(parent.name)
         return new Selector(name, compounds)
     }
 }

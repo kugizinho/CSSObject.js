@@ -1,29 +1,22 @@
 /**
  * Class VariableRule
+ * a css variable declaration (`--name: value`)
  * @class VariableRule
  */
 class VariableRule {
 
     /**
      * Initialize VariableRule
-     * @param {string} name variable name
-     * @param {string} value variable value
-     * @param {string} scope variable scope
-     * @param {string} statment statment scope (optional)
+     * @param {string} name variable name (`--name`)
+     * @param {*} value value of the rule
+     * @param {string} scope selector of the block where it is declared
+     * @param {string|null} statement list of the statement where it is declared (ex: `medias`)
      */
-    constructor(name, value, scope, statment = null) {
-        this.variable = { name, value, scope, statment }
-    }
-
-    /**
-     * set varible values
-     * @param {object} variable
-     */
-    set variable({name, value, scope, statment}) {
+    constructor(name, value, scope, statement = null) {
         this.name = name
         this.value = value
         this.scope = scope
-        if (statment) this.statment = statment
+        if (statement) this.statement = statement
     }
 
 }

@@ -1,8 +1,9 @@
 import Rule from '../CSSObject/rules/Rule';
 import CSSObject from '../CSSObject/CSSObject';
 import Stylesheet from '../CSSObject/parser/Stylesheet';
-import ICSSStatments from '../CSSObject/enums/ICSSStatments';
-import IStatmentType from '../CSSObject/enums/IStatmentType';
+import ICSSStatements from '../CSSObject/enums/ICSSStatements';
+import IStatementType from '../CSSObject/enums/IStatementType';
+import { STATEMENT_RULES } from '../CSSObject/parser/Statements';
 
 const unitOf = value => new Rule('x', value).values.map(v => v.unit);
 
@@ -22,7 +23,7 @@ describe('IUnit', () => {
     });
 });
 
-describe('ICSSStatments', () => {
+describe('ICSSStatements', () => {
     const MDN = [
         'charset', 'color-profile', 'container', 'counter-style', 'custom-media', 'document',
         'font-face', 'font-feature-values', 'font-palette-values', 'function', 'import', 'keyframes',
@@ -31,26 +32,26 @@ describe('ICSSStatments', () => {
     ];
 
     it('has every at-rule of MDN', () => {
-        const keys = Object.values(ICSSStatments).map(s => s.KEY);
+        const keys = Object.values(ICSSStatements).map(s => s.KEY);
         expect(keys.sort()).toEqual([...MDN].sort());
     });
 
-    it('every statment has a delimiter and a valid type', () => {
-        Object.values(ICSSStatments).forEach(s => {
-            expect(s.DELIMITER).toBeTruthy();
-            expect(Object.values(IStatmentType)).toContain(s.TYPE);
+    it('every statement has a rule class and a valid type', () => {
+        Object.entries(ICSSStatements).forEach(([name, s]) => {
+            expect(STATEMENT_RULES[name]).toBeTruthy();
+            expect(Object.values(IStatementType)).toContain(s.TYPE);
         });
     });
 
-    it('every statment has a list in the stylesheet', () => {
+    it('every statement has a list in the stylesheet', () => {
         const style = new Stylesheet('.a { color: red; }');
-        expect(Object.keys(style.statments).sort())
-            .toEqual(Object.values(ICSSStatments).map(s => s.LIST).sort());
+        expect(Object.keys(style.statements).sort())
+            .toEqual(Object.values(ICSSStatements).map(s => s.LIST).sort());
     });
 
-    it('does not confuse statments with the same prefix', () => {
+    it('does not confuse statements with the same prefix', () => {
         const style = new Stylesheet('@font-face { font-family: A; src: url(a.woff); }');
-        expect(style.statments.fontfaces[0].name).toBe('A');
+        expect(style.statements.fontfaces[0].name).toBe('A');
     });
 });
 

@@ -1,23 +1,58 @@
-import CSSParser from "../CSSParser.js"
+import { build } from "./Builder.js"
+import { references, baseSelector } from "./References.js"
 
 
 /**
  * Class Stylesheet
+ * a parsed stylesheet:
+ *   cssText, filename, comments, css, statements, blocks, variables
+ * every item has a non-enumerable `references` (see `parser/References.js`)
  * @class Stylesheet
  */
-class Stylesheet extends CSSParser {
+class Stylesheet {
 
     /**
      * Initialize Stylesheet
-     * @param {string} stylesheet
+     * @param {string} cssText css text
+     * @param {string|null} filename name of the file (`style.css`)
+     * @param {{references?: boolean}} options `references: false` skips the references
      */
-    constructor(stylesheet, filename = null) {
-        super()
+    constructor(cssText, filename = null, options = {}) {
+        Object.defineProperty(this, 'options', {
+            value: { references: true, ...options }, writable: true, configurable: true
+        })
 
-        this.cssText = stylesheet
+        this.parse(cssText, filename)
+    }
+
+    /**
+     * parse a css text (can be called again, replaces the content)
+     * @param {string} cssText css text
+     * @param {string|null} filename name of the file
+     * @returns {Stylesheet}
+     */
+    parse(cssText, filename = this.filename ?? null) {
+        const built = build(cssText)
+
+        this.cssText = cssText
         this.filename = filename
-        this.parse(this.cssText)
+        this.comments = built.comments
+        this.css = built.css
+        this.statements = built.statements
+        this.blocks = built.blocks
+        this.variables = built.variables
+
+        if (this.options.references) references(this, built)
         return this
+    }
+
+    /**
+     * base selector without trailing pseudos (`.btn:hover@click` -> `.btn`)
+     * @param {string} selector
+     * @returns {string}
+     */
+    baseSelector(selector) {
+        return baseSelector(selector)
     }
 
 }

@@ -28,9 +28,9 @@ const css = `@charset "UTF-8";
 
 const style = new Stylesheet(css);
 const [root, btn, hover, btn2, click] = style.blocks;
-const media = style.statments.medias[0];
+const media = style.statements.medias[0];
 const mediaBtn = media.blocks[0];
-const keyframe = style.statments.keyframes[0];
+const keyframe = style.statements.keyframes[0];
 const comment = text => style.comments.find(c => c.comment == text);
 
 describe('CommentBlock', () => {
@@ -68,28 +68,28 @@ describe('Reference to commentBlock', () => {
         expect(comment('espaço interno').references.block).toBe(btn2);
     });
 
-    it('links a comment to the next statment', () => {
-        expect(comment('animação').references.statment).toBe(keyframe);
+    it('links a comment to the next statement', () => {
+        expect(comment('animação').references.statement).toBe(keyframe);
         expect(keyframe.references.comments).toEqual([comment('animação')]);
     });
 
-    it('links a comment inside a statment to its block', () => {
+    it('links a comment inside a statement to its block', () => {
         expect(comment('mobile').references.block).toBe(mediaBtn);
-        expect(comment('mobile').references.statment).toBe(media);
+        expect(comment('mobile').references.statement).toBe(media);
     });
 });
 
-describe('Reference to blocks of statments', () => {
-    it('blocks know their statment and statments know their blocks', () => {
-        expect(mediaBtn.references.statment).toBe(media);
+describe('Reference to blocks of statements', () => {
+    it('blocks know their statement and statements know their blocks', () => {
+        expect(mediaBtn.references.statement).toBe(media);
         expect(media.references.blocks).toEqual([mediaBtn]);
-        expect(keyframe.blocks.every(b => b.references.statment == keyframe)).toBe(true);
-        expect(btn.references.statment).toBeNull();
+        expect(keyframe.blocks.every(b => b.references.statement == keyframe)).toBe(true);
+        expect(btn.references.statement).toBeNull();
     });
 
-    it('rules know their block and statment', () => {
+    it('rules know their block and statement', () => {
         expect(mediaBtn.rules[0].references.block).toBe(mediaBtn);
-        expect(mediaBtn.rules[0].references.statment).toBe(media);
+        expect(mediaBtn.rules[0].references.statement).toBe(media);
     });
 });
 
@@ -99,7 +99,7 @@ describe('Reference to variable', () => {
     it('variables know where they are declared', () => {
         expect(main.references.block).toBe(root);
         expect(main.references.rule).toBe(root.rules[0]);
-        expect(mainMedia.references.statment).toBe(media);
+        expect(mainMedia.references.statement).toBe(media);
     });
 
     it('rules know the variables they use, closest declaration first', () => {
@@ -146,7 +146,7 @@ describe('JSON output', () => {
     });
 });
 
-describe('References with nested statments', () => {
+describe('References with nested statements', () => {
     const nested = new Stylesheet(`@supports (display: grid) {
   /* dentro */
   @media (min-width: 1px) { .a { color: red; } }
@@ -154,15 +154,15 @@ describe('References with nested statments', () => {
 /* fora */
 @media print { .a { color: blue; } }
 `);
-    const inner = nested.statments.supports[0].statments.medias[0];
-    const outer = nested.statments.medias[0];
+    const inner = nested.statements.supports[0].statements.medias[0];
+    const outer = nested.statements.medias[0];
 
-    it('a comment inside a group links to the nested statment, not the next one outside', () => {
-        expect(nested.comments[0].references.statment).toBe(inner);
-        expect(nested.comments[1].references.statment).toBe(outer);
+    it('a comment inside a group links to the nested statement, not the next one outside', () => {
+        expect(nested.comments[0].references.statement).toBe(inner);
+        expect(nested.comments[1].references.statement).toBe(outer);
     });
 
-    it('blocks of nested statments are repeated with outside blocks', () => {
+    it('blocks of nested statements are repeated with outside blocks', () => {
         expect(inner.blocks[0].references.repeated).toContain(outer.blocks[0]);
         expect(outer.blocks[0].references.repeated).toContain(inner.blocks[0]);
     });

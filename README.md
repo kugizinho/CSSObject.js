@@ -104,32 +104,43 @@ cssobj.external(style => {
   console.log(style)
 })
 ```
-_the external method use a callback in promise, so it has a short call delay..._
+_the external method loads the files with `fetch`, so the callback is called after a short delay..._
 
-You can use the method `.options()`, to filter external stylesheets
+Without a callback, `local()` and `external()` return a **Promise** with all stylesheets
+(`external()` is rejected if a file can't be loaded), and `static()` returns the stylesheet:
+```javascript
+const locals = await cssobj.local()       // Stylesheet[]
+const externals = await cssobj.external() // Stylesheet[]
+const style = cssobj.static(".blob { color: red; }") // Stylesheet
+```
+_with a callback, the methods return the `CSSObject` (chainable), as before_
+
+You can use the method `.options()`, to filter stylesheets
 ```javascript
 cssobj.options({
   load_min: false, // '.min.css' (default is `true`)
   ignore_files: [], // ignored if `only_files` not empty
-  only_files: []
+  only_files: [],
+  references: true, // build the `references` of each item (default is `true`)
 }).external(style => {
   console.log(style)
 })
 ```
-the `options` object can also be passed in **CSSObject** constructor, and haven't effect for local stylesheets
+the `options` object can also be passed in **CSSObject** constructor. Local stylesheets are filtered by
+the `data-name` attribute of `<style>`; external ones by the file name, without query string (`style.css?v=2` -> `style.css`)
 
 <!-- code supports -->
 ### Supports
-See on table, what statments and others things this parser supports:
+See on table, what statements and others things this parser supports:
 
 #### CSS At-Rules
-All at-rules of [MDN](https://developer.mozilla.org/en-US/docs/Web/CSS/Reference/At-rules) are described in `ICSSStatments` (key, delimiter, type, descriptors and nested at-rules). Each at-rule has a rule class that extends the base class of its type (`rules/groups`):
+All at-rules of [MDN](https://developer.mozilla.org/en-US/docs/Web/CSS/Reference/At-rules) are described in `ICSSStatements` (key, list, type, descriptors and nested at-rules). Each at-rule has a rule class that extends the base class of its type (`rules/groups`):
 
-| Statment            | Example                                                 | Type              | Supports |
+| Statement           | Example                                                 | Type              | Supports |
 |---------------------|---------------------------------------------------------|-------------------|----------|
-| Charset             | `@charset <type>;`                                      | Statment          |    ✅   |
-| Import              | `@import <URL> <where?>;`                               | Statment          |    ✅   |
-| Namespace           | `@namespace <prefix?> <URL>;`                           | Statment          |    ✅   |
+| Charset             | `@charset <type>;`                                      | Statement         |    ✅   |
+| Import              | `@import <URL> <where?>;`                               | Statement         |    ✅   |
+| Namespace           | `@namespace <prefix?> <URL>;`                           | Statement         |    ✅   |
 | Layer               | `@layer <name>;` / `@layer <name> { <blocks> }`         | Group             |    ✅   |
 | Media Query         | `@media <query> { <blocks> }`                           | Conditional group |    ✅   |
 | Supports            | `@supports <condition> { <blocks> }`                    | Conditional group |    ✅   |
@@ -146,13 +157,13 @@ All at-rules of [MDN](https://developer.mozilla.org/en-US/docs/Web/CSS/Reference
 | Position Try        | `@position-try <name> { <declarations> }`               | Descriptors       |    ✅   |
 | View Transition     | `@view-transition { <descriptors> }`                    | Descriptors       |    ✅   |
 | Color Profile       | `@color-profile <name> { <descriptors> }`               | Descriptors       |    ✅   |
-| Custom Media        | `@custom-media <name> <query>;`                         | Statment          |    ✅   |
+| Custom Media        | `@custom-media <name> <query>;`                         | Statement         |    ✅   |
 | Function            | `@function <name>(<params>) { <declarations> }`         | Descriptors       |    ✅   |
 | Document            | `@document <url> { <blocks> }` _(deprecated)_           | Conditional group |    ✅   |
 
 At-rules with vendor prefix (`@-webkit-keyframes`, `@-moz-document`...) are read as the at-rule, with a `vendor` field (ex: `vendor: "-webkit-"`).
 
-see about this statments and others [at-rules here](https://developer.mozilla.org/en-US/docs/Web/CSS/At-rule)
+see about this statements and others [at-rules here](https://developer.mozilla.org/en-US/docs/Web/CSS/At-rule)
 
 #### Others
 | Data URI | `data:[<media-type>];[base64],<data>` | ✅ |
@@ -181,23 +192,25 @@ CSSObject:
   enums: # auxiliary files as interfaces
     ICombiner.js
     ICSS.js
-    ICSSStatments.js
+    ICSSStatements.js
     IMedia.js
     ISelector.js
     IPseudo.js
+    IStatementType.js
     IUnit.js
   parser: # files responsible for data processing
-    BlocksParser.js
+    Tokenizer.js # css text -> tree (rules, at-rules, declarations, comments, with positions)
+    Builder.js # tree -> objects (blocks, statements, variables, comments)
+    Statements.js # rule class of each at-rule
+    References.js # links between the objects (`references`)
     CommentBlock.js
-    ParserBlock.js
-    StatmentsParser.js
     Stylesheet.js
   queries: # classes thats work of queries part
     Selector.js
     Pseudo.js
-  rules: # classes thats work of rules statments
-    groups: # base classes by statment type
-      StatmentRule.js # `@name ...;`
+  rules: # classes thats work of rules and statements
+    groups: # base classes by statement type
+      StatementRule.js # `@name ...;`
       GroupRule.js # `@name { <blocks> }`
       ConditionalGroupRule.js # `@name <condition> { <blocks> }`
       DescriptorsRule.js # `@name { <descriptors> }`
@@ -221,19 +234,23 @@ CSSObject:
     PageRule.js
     PositionTryRule.js
     PropertyRule.js
-    QuerieRule.js
+    QueryRule.js
     Rule.js
     ScopeRule.js
     StartingStyleRule.js
     SupportsRule.js
     VariableRule.js
     ViewTransitionRule.js
+  utils:
+    Text.js # splitSafe, normalize, brackets
   CSSObject.js
-  CSSParser.js
 example.css # example css code
 index.html
 main.js # usage of `CSSObject.js`
 ```
+
+The objects are plain data classes, built with `(prelude, content)` by the `Builder`
+(ex: `new MediaRule('screen', { blocks, statements })`), the parser is not part of them.
 
 ### CSSObject Structure
 See below, the objects and their properties that are returned
@@ -250,7 +267,7 @@ See below, the objects and their properties that are returned
   - [FontFaceRule](#font-face-rule)
   - [KeyframeRule](#keyframe-rule)
   - [MediaRule](#media-query-rule)
-  - [QuerieRule](#querie-rule)
+  - [QueryRule](#query-rule)
 - [Selector](#selector)
     - [Pseudo](#pseudo)
 - [References](#references)
@@ -260,12 +277,12 @@ See below, the objects and their properties that are returned
 ```yml
 CSSObject:
   options(options: object)
-  static(text: string, callback: function)
-  local(callback: function, all: boolean?)
-  external(callback: function) # callback in promise
+  static(text: string, callback?: function) # without callback: Stylesheet
+  local(callback?: function) # without callback: Promise<Stylesheet[]>
+  external(callback?: function) # without callback: Promise<Stylesheet[]>
 
 ```
-callbacks functions return [**Stylesheet**](#stylesheet) object
+callbacks functions receive a [**Stylesheet**](#stylesheet) object (one call for each stylesheet)
 
 #### Stylesheet
 ```yml
@@ -276,7 +293,8 @@ Stylesheet:
   blocks: BlockRule[]
   variables: VariableRule[]
   filename: string | null
-  statments: { # one list for each at-rule (`LIST` in ICSSStatments)
+  parse(cssText, filename?) # parse again (replaces the content)
+  statements: { # one list for each at-rule (`LIST` in ICSSStatements)
     charsets: CharsetRule[],
     imports: ImportRule[],
     namespaces: NamespaceRule[],
@@ -311,7 +329,7 @@ BlockRule:
   nesting?: true # has nested blocks or at-rules (css nesting)
   children?: string[] # queries of nested blocks, as written
   blocks?: BlockRule[] # nested blocks
-  statments?: object # at-rules inside the block (ex: `@media`), resolved with the parent
+  statements?: object # at-rules inside the block (ex: `@media`), resolved with the parent
   nested?: true # is inside another block
 ```
 
@@ -349,7 +367,7 @@ VariableRule:
   name: string
   value: string | string[] | FunctionRule
   scope: string
-  statment: string
+  statement?: string # list of the statement where it is declared (ex: `medias`)
 ```
 
 ##### Function Rule
@@ -377,7 +395,7 @@ ImportRule:
 ##### Font Face Rule
 ```yml
 FontFaceRule:
-  name: string # `font-family` value
+  name: string | null # `font-family` value
   rules: Rule[]
 ```
 
@@ -392,18 +410,19 @@ KeyframeRule:
 ```yml
 MediaRule:
   query: string
-  queries: QuerieRule[]
+  queries: QueryRule[]
   blocks: BlockRule[]
+  statements?: object # at-rules inside the media (ex: `@supports`)
 ```
 
 ##### Group Rules (base classes)
 ```yml
-StatmentRule: # @namespace, @custom-media, @charset, @import
-  prelude: string # (or the fields of the statment)
+StatementRule: # @namespace, @custom-media, @charset, @import
+  prelude: string # (or the fields of the statement)
 
 GroupRule: # @layer, @scope, @starting-style
   blocks: BlockRule[]
-  statments?: object # nested statments (ex: `@media` inside `@layer`)
+  statements?: object # nested statements (ex: `@media` inside `@layer`)
 
 ConditionalGroupRule: # @media, @supports, @container, @document (extends GroupRule)
   condition: string
@@ -417,13 +436,14 @@ DescriptorsRule: # @font-face, @property, @page, @counter-style...
   descriptor(name): value
 ```
 
-##### Querie Rule
+##### Query Rule
 ```yml
-QuerieRule:
-  rules: Rule[]
+QueryRule:
+  rules: Rule[] # features: `(min-width: 400px)` -> Rule, `(hover)` and `(--narrow)` -> Rule with value `null`
   types: string[]
   only: boolean
   not: boolean
+  deprecated?: true # type other than `all`, `print` or `screen` (ex: `speech`, `tv`)
 ```
 
 #### Selector
@@ -474,12 +494,13 @@ Pseudo:
 _the type **PseudoEvent** is a custom support of CSSObject not has on CSS language_
 
 #### References
-Blocks, rules, statments, variables and comments have a `references` property, linking them.
+Blocks, rules, statements, variables and comments have a `references` property, linking them.
 It isn't enumerable (references are circular), so `JSON.stringify` works as before.
+Use `new CSSObject({ references: false })` to skip them (faster on big files).
 
 ```yml
 BlockRule.references:
-  statment: MediaRule | KeyframeRule | null
+  statement: MediaRule | KeyframeRule | null
   parent: BlockRule | null # css nesting
   children: BlockRule[] # css nesting
   comments: CommentBlock[]
@@ -490,24 +511,30 @@ BlockRule.references:
 
 Rule.references:
   block: BlockRule | null
-  statment: object | null
+  statement: object | null
   comments: CommentBlock[]
   variables: VariableRule[] # closest declaration first
 
 VariableRule.references:
   block: BlockRule
   rule: Rule
-  statment: object | null
+  statement: object | null
   usages: Rule[]
 
 CommentBlock.references:
   block: BlockRule | null
   rule: Rule | null # trailing comment (same line) or the next rule
-  statment: object | null
+  statement: object | null
 
-Statment.references: # MediaRule, KeyframeRule, FontfaceRule...
+Statement.references: # MediaRule, KeyframeRule, FontfaceRule...
   blocks: BlockRule[]
   comments: CommentBlock[]
+
+CustomMediaRule.references:
+  usages: Rule[] # media query rules that use it (`@media (--narrow)`)
+
+Rule.references: # rule of a media query (`(--narrow)`)
+  customMedia: CustomMediaRule | null
 ```
 
 ```javascript

@@ -1,27 +1,24 @@
-import ICSS from "../../enums/ICSS.js"
-import ParserBlock from "../../parser/ParserBlock.js"
-import BlocksParser from "../../parser/BlocksParser.js"
-
-
 /**
  * Base-class GroupRule
  * at-rules with rule blocks inside (ex: `@layer base { .a { ... } }`)
+ * the parser reads the body and gives the blocks and nested statements
  * @class GroupRule
  */
-class GroupRule extends BlocksParser(ParserBlock) {
+class GroupRule {
 
     /**
      * Initialize GroupRule
      * @param {string|null} prelude text between `@name` and `{`
-     * @param {string|null} body text inside `{ }` (`null` to statment form)
+     * @param {{blocks: BlockRule[], statements: object}} content body read by the parser
      */
-    constructor(prelude = null, body = null) {
-        super()
+    constructor(prelude = null, { blocks = [], statements = {} } = {}) {
+        this.header((prelude || '').trim())
+        this.blocks = blocks
 
-        if (prelude == null && body == null) return this
-        this.header((prelude || ICSS.EMPTY).trim())
-        this.body(body)
-        return this
+        // nested statements (ex: `@media` inside `@supports`), only lists with items
+        const lists = Object.keys(statements).filter(list => statements[list].length > 0)
+        if (lists.length > 0)
+            this.statements = Object.fromEntries(lists.map(list => [list, statements[list]]))
     }
 
     /**
@@ -30,55 +27,7 @@ class GroupRule extends BlocksParser(ParserBlock) {
      */
     header(prelude) {}
 
-    /**
-     * read the blocks (and nested statments) inside the group
-     * @param {string|null} body
-     */
-    body(body) {
-        this.blocks = []
-        if (body == null || body.trim() == ICSS.EMPTY) return
-
-        // the full parser reads nested blocks and statments (ex: `@media` inside `@supports`)
-        const Parser = GroupRule.Parser
-        if (!Parser) {
-            this.blocks = ICSS.SPLIT_BLOCKS(body)
-                .filter(b => b.trim() != ICSS.EMPTY)
-                .map(b => this.block(b))
-            return
-        }
-
-        const group = new Parser(body)
-        this.blocks = group.blocks
-
-        const statments = Object.keys(group.statments)
-            .filter(list => group.statments[list].length > 0)
-        if (statments.length > 0)
-            this.statments = Object.fromEntries(statments.map(list => [list, group.statments[list]]))
-    }
-
-    /**
-     * text inside each top-level brackets (`(.card) to (.content)` -> ['.card', '.content'])
-     * @param {string} text
-     * @returns {string[]}
-     */
-    brackets(text) {
-        const items = []
-        let depth = 0, current = ICSS.EMPTY
-        for (const char of text) {
-            if (char == ICSS.BRACKET.BEGIN && depth++ == 0) continue
-            if (char == ICSS.BRACKET.END && --depth == 0) { items.push(current.trim()); current = ICSS.EMPTY; continue }
-            if (depth > 0) current += char
-        }
-        return items
-    }
-
 }
-
-/**
- * parser used to read the group body (set by `CSSParser`, avoids circular imports)
- * @type {class|null}
- */
-GroupRule.Parser = null
 
 
 export default GroupRule

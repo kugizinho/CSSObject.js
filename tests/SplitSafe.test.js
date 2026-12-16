@@ -1,26 +1,26 @@
-import ICSS from '../CSSObject/enums/ICSS';
+import { splitSafe, normalize } from '../CSSObject/utils/Text';
 import Rule from '../CSSObject/rules/Rule';
 import Selector from '../CSSObject/queries/Selector';
 import Stylesheet from '../CSSObject/parser/Stylesheet';
 
 const rules = css => new Stylesheet(css).blocks[0].rules.map(r => [r.prop, r.value]);
 
-describe('ICSS.SPLIT_SAFE', () => {
+describe('splitSafe', () => {
     it('does not split inside quotes, brackets and square brackets', () => {
-        expect(ICSS.SPLIT_SAFE('content: "a;b"; color: red', ';')).toEqual(['content: "a;b"', ' color: red']);
-        expect(ICSS.SPLIT_SAFE(':is(.a, .b) p, .c', ',')).toEqual([':is(.a, .b) p', ' .c']);
-        expect(ICSS.SPLIT_SAFE('a[title="x, y"], b', ',')).toEqual(['a[title="x, y"]', ' b']);
-        expect(ICSS.SPLIT_SAFE("content: 'it\\'s;'; a: b", ';')).toEqual(["content: 'it\\'s;'", ' a: b']);
+        expect(splitSafe('content: "a;b"; color: red', ';')).toEqual(['content: "a;b"', ' color: red']);
+        expect(splitSafe(':is(.a, .b) p, .c', ',')).toEqual([':is(.a, .b) p', ' .c']);
+        expect(splitSafe('a[title="x, y"], b', ',')).toEqual(['a[title="x, y"]', ' b']);
+        expect(splitSafe("content: 'it\\'s;'; a: b", ';')).toEqual(["content: 'it\\'s;'", ' a: b']);
     });
 
     it('accepts a regex separator', () => {
-        expect(ICSS.SPLIT_SAFE('screen and (a: b) and (c)', /^\s+and\s+/)).toEqual(['screen', '(a: b)', '(c)']);
+        expect(splitSafe('screen and (a: b) and (c)', /^\s+and\s+/)).toEqual(['screen', '(a: b)', '(c)']);
     });
 });
 
-describe('ICSS.NORMALIZE', () => {
+describe('normalize', () => {
     it('keeps spaces inside strings', () => {
-        expect(ICSS.NORMALIZE('a  {\n\tcontent: "a  b";\n}')).toBe('a { content: "a  b"; }');
+        expect(normalize('a  {\n\tcontent: "a  b";\n}')).toBe('a { content: "a  b"; }');
     });
 });
 
@@ -112,36 +112,36 @@ describe('Selectors', () => {
     });
 });
 
-describe('Statments', () => {
+describe('Statements', () => {
     it('@media with `or` and range', () => {
-        const or = new Stylesheet('@media (min-width: 1px) or (orientation: portrait) { .a { color: red } }').statments.medias[0];
+        const or = new Stylesheet('@media (min-width: 1px) or (orientation: portrait) { .a { color: red } }').statements.medias[0];
         expect(or.queries.map(q => q.rules.map(r => r.prop))).toEqual([['min-width'], ['orientation']]);
 
-        const range = new Stylesheet('@media (400px <= width <= 700px) { .a { color: red } }').statments.medias[0];
+        const range = new Stylesheet('@media (400px <= width <= 700px) { .a { color: red } }').statements.medias[0];
         expect(range.queries[0].rules.map(r => [r.prop, r.value])).toEqual([['min-width', '400px'], ['max-width', '700px']]);
     });
 
     it('@media `not` and `only`', () => {
-        const media = new Stylesheet('@media only screen and (min-width: 1px), not print { .a { color: red } }').statments.medias[0];
+        const media = new Stylesheet('@media only screen and (min-width: 1px), not print { .a { color: red } }').statements.medias[0];
         expect(media.queries.map(q => [q.types, q.only, q.not])).toEqual([[['screen'], true, false], [['print'], false, true]]);
     });
 
     it('@container with range', () => {
-        const container = new Stylesheet('@container (width > 300px) { .a { color: red } }').statments.containers[0];
+        const container = new Stylesheet('@container (width > 300px) { .a { color: red } }').statements.containers[0];
         expect(container.conditions.map(r => [r.prop, r.value])).toEqual([['min-width', '300px']]);
     });
 
     it('@import with layer and supports', () => {
-        const [ rule ] = new Stylesheet('@import url("a.css") layer(base) supports(display: grid) screen;').statments.imports;
+        const [ rule ] = new Stylesheet('@import url("a.css") layer(base) supports(display: grid) screen;').statements.imports;
         expect(rule.url).toBe('url("a.css")');
         expect(rule.layer).toBe('base');
         expect(rule.supports).toBe('display: grid');
         expect(rule.where).toEqual(['screen']);
     });
 
-    it('statments with strings containing braces', () => {
+    it('statements with strings containing braces', () => {
         const style = new Stylesheet('@media screen { .a { content: "}" } } .b { color: red }');
-        expect(style.statments.medias[0].blocks.map(b => b.query)).toEqual(['.a']);
+        expect(style.statements.medias[0].blocks.map(b => b.query)).toEqual(['.a']);
         expect(style.blocks.map(b => b.query)).toEqual(['.b']);
     });
 });

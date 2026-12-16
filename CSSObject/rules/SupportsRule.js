@@ -1,3 +1,4 @@
+import { brackets } from "../utils/Text.js"
 import ConditionalGroupRule from "./groups/ConditionalGroupRule.js"
 
 
@@ -18,7 +19,7 @@ class SupportsRule extends ConditionalGroupRule {
         super.header(prelude)
         this.not = /^not\s/.test(prelude)
         const selectors = prelude.split('selector(').slice(1)
-            .map(s => this.brackets(`(${s}`)[0])
+            .map(s => brackets(`(${s}`)[0])
         if (selectors.length > 0) this.selectors = selectors
     }
 

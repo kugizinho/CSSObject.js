@@ -1,6 +1,51 @@
 # Changelog
 CSSObject.js: A parser CSS in javascript vanilla
 
+## [Unreleased] - 1.7.9 Statement
+
+### Changed (breaking)
+- names fixed, without aliases: `statments` -> `statements` (Stylesheet, blocks and groups),
+  `statment` -> `statement` (references and VariableRule), `ICSSStatments` -> `ICSSStatements`,
+  `IStatmentType` -> `IStatementType`, `StatmentRule` -> `StatementRule`, `QuerieRule` -> `QueryRule`
+- `local()` without the `all` parameter (use the promise, see below)
+- `ICSS.SPLIT_SAFE` and `ICSS.NORMALIZE` moved to `utils/Text.js` (`splitSafe`, `normalize`, `brackets`);
+  `ICSS` and `ICSSStatements` are only data now (no functions, no `DELIMITER`)
+
+### Changed
+- one tokenizer (`parser/Tokenizer.js`): the css is read once into a tree with positions
+  (rules, at-rules, declarations, comments); the `Builder` makes the objects from the tree
+- the objects are plain data classes built with `(prelude, content)`, the parser isn't part of them
+  (no mixins, no setters as constructors); `Stylesheet` is a data class with `parse()`
+- `@charset`, `@import`, `@media`, `@keyframes` and `@font-face` built like the other at-rules
+- comment references use the tree positions (no second read of the css);
+  `block.references.comments` in document order
+- `CSSObject` filters by `__accept(filename)` (same rules of `only_files`, `ignore_files`, `load_min`)
+- same output (JSON) of 1.7.8 in normalize, pico, bootstrap, bulma and animate.css
+
+### Added
+- `local()` and `external()` without callback return a `Promise<Stylesheet[]>`
+  (`external()` is rejected if a file can't be loaded); with callback they are chainable, as before
+- `static()` without callback returns the stylesheet
+- option `references` (default `true`): `new CSSObject({ references: false })` skips the references
+- `@media`: at-rules inside it are `statements` of the media (ex: `@supports` inside `@media`)
+- `@media`: boolean features (`(hover)`) and custom media (`(--narrow)`) are rules with value `null`;
+  custom media rules reference their `@custom-media` (`rule.references.customMedia`, `usages`)
+- `@media`: types other than `all`, `print` and `screen` (ex: `speech`, `tv`) have `deprecated: true`
+- comments inside nested at-rules (`.card { @media { /* x */ .t { } } }`) link to the resolved blocks
+
+### Fixed
+- `parse()` twice threw an error (methods were replaced by properties with the same name)
+- `@font-face` without `font-family` threw an error (now `name: null`)
+- `static(null)` threw an error
+- `@media speech`, `(hover)` and `(--narrow)` gave empty queries
+- `@supports` inside `@media` was read as a block
+- external file names with query string or hash (`style.css?v=2`) didn't match `only_files`,
+  `ignore_files` and `.min.css`
+- tests mock `document.styleSheets` (were mocking the global `Object.values`)
+
+### Removed
+- `CSSParser.js`, `BlocksParser.js`, `StatmentsParser.js`, `ReferencesParser.js`, `ParserBlock.js`
+
 ## [Unreleased] - 1.7.8 Tooling
 
 ### Changed

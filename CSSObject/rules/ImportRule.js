@@ -1,43 +1,58 @@
-import ICSS from "../enums/ICSS.js"
 import Rule from "./Rule.js"
-import StatmentRule from "./groups/StatmentRule.js"
+import StatementRule from "./groups/StatementRule.js"
+import { splitSafe } from "../utils/Text.js"
 
 
 /**
  * Class ImportRule
+ * `@import url("a.css") layer(base) supports(display: grid) screen and (orientation: landscape);`
+ * @see https://developer.mozilla.org/en-US/docs/Web/CSS/Reference/At-rules/@import
  * @class ImportRule
  */
-class ImportRule extends StatmentRule {
+class ImportRule extends StatementRule {
 
     /**
-     * Initialize ImportRule
-     * @param {string} url
-     * @param {string} where
-     * @returns {ImportRule}
+     * read url, layer, supports and media query (`where`)
+     * @param {string} prelude
      */
-    constructor(url, where = null, { layer = null, supports = null } = {}) {
-        super()
-        this.import = { url, where }
+    header(prelude) {
+        const [ url, ...tokens ] = splitSafe(prelude, ' ').filter(t => t.trim() != '')
+        let layer = null, supports = null
+
+        const rest = tokens.filter(token => {
+            if (/^layer(\(|$)/.test(token)) {
+                layer = token.includes('(') ? token.slice(6, -1).trim() : true
+                return false
+            }
+            if (token.startsWith('supports(')) {
+                supports = token.slice(9, -1).trim()
+                return false
+            }
+            return true
+        })
+
+        const where = rest.join(' ').trim()
+        this.url = url
+        if (where != '') this.where = this.__where(where)
         if (layer != null) this.layer = layer
         if (supports != null) this.supports = supports
-
-        return this
     }
 
-    set import({url, where}) {
-        this.url = url
-        if (where != null) {
-            this.where = []
-            ICSS.SPLIT_SAFE(where, ICSS.COMMA)
-                .forEach(w => ICSS.SPLIT_SAFE(w, /^\s+and\s+/)
-                    .map(i => i.trim()).filter(i => i != ICSS.EMPTY)
-                    .forEach(wh => {
-                        if (wh.startsWith(ICSS.BRACKET.BEGIN) && wh.includes(ICSS.DOTS)) {
-                            let [ prop, ...value ] = wh.replace(/^\(|\)$/g, ICSS.EMPTY).split(ICSS.DOTS)
-                            this.where.push(new Rule(prop.trim(), value.join(ICSS.DOTS).trim()))
-                        } else { this.where.push(wh) }
-                    }))
-        }
+    /**
+     * media query of the import: features become rules
+     * @private
+     * @param {string} where
+     * @returns {Array<string|Rule>}
+     */
+    __where(where) {
+        return splitSafe(where, ',')
+            .flatMap(query => splitSafe(query, /^\s+and\s+/))
+            .map(part => part.trim()).filter(part => part != '')
+            .map(part => {
+                if (!part.startsWith('(') || !part.includes(':')) return part
+                const [ prop, ...value ] = part.replace(/^\(|\)$/g, '').split(':')
+                return new Rule(prop.trim(), value.join(':').trim())
+            })
     }
 
 }

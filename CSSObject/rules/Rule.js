@@ -1,50 +1,47 @@
-import ICSS from "../enums/ICSS.js"
 import IUnit from "../enums/IUnit.js"
 import FunctionRule from "./FunctionRule.js"
+import { splitSafe } from "../utils/Text.js"
 
 
 /**
- * Rule Class
- * CSS rule object
+ * Class Rule
+ * a declaration (`property: value`)
+ *
+ *   value:  `red`                   -> 'red'
+ *           `Arial, sans-serif`     -> ['Arial', 'sans-serif']
+ *           `scale(1.1)`            -> [FunctionRule]
+ *           `calc(1px + 2px) 0`     -> [FunctionRule, '0']
+ *           `a 1s, b url(x.png)`    -> ['a 1s', ['b', FunctionRule]]
+ *   values: `10px`                  -> [{ value: 10, unit: 'PIXELS' }]
+ *           comma list              -> [[...], [...]] (values of each item)
+ *
+ * @class Rule
  */
 class Rule {
 
     /**
-     * Rule Constructor
-     * @param {string} prop property name
-     * @param {string} value rule values
-     * @return {Rule} object
+     * Initialize Rule
+     * @param {string} property
+     * @param {string} value
      */
     constructor(property, value) {
-        this.rule = [ property, value ]
+        this.property = property
 
-        return this
-    }
-
-    /**
-     * set rule properties
-     * @param {string[]} value
-     */
-    set rule(value) {
-        let [ prop, val ] = value
-        this.property = prop
-        val = this.important(String(val == null ? ICSS.EMPTY : val).trim())
-        this.setUnit(val)
-        this.value = this.__values(val)
+        const text = this.__important(String(value == null ? '' : value).trim())
+        this.values = this.__units(text)
+        this.value = this.__values(text)
     }
 
     /**
      * alias to get property of rule
-     * @property property
-     * @return string property
+     * @returns {string}
      */
     get prop() {
         return this.property
     }
 
     /**
-     * alias to set property og rule
-     * @property property
+     * alias to set property of rule
      * @param {string} property
      */
     set prop(property) {
@@ -52,30 +49,27 @@ class Rule {
     }
 
     /**
-     * get values of rule property
-     *   `red`                   -> 'red'
-     *   `Arial, sans-serif`     -> ['Arial', 'sans-serif']
-     *   `scale(1.1)`            -> [FunctionRule]
-     *   `calc(1px + 2px) 0`     -> [FunctionRule, '0']
-     *   `a 1s, b url(x.png)`    -> ['a 1s', ['b', FunctionRule]]
+     * value of the rule (see class comment)
+     * @private
      * @param {string} values
      * @returns {string|Array|FunctionRule}
      */
     __values(values) {
-        const items = ICSS.SPLIT_SAFE(values, ICSS.COMMA).map(v => v.trim()).filter(v => v != ICSS.EMPTY)
+        const items = splitSafe(values, ',').map(v => v.trim()).filter(v => v != '')
         if (!this.__hasFunction(values))
-            return items.length > 1 ? items : (items[0] || ICSS.EMPTY)
+            return items.length > 1 ? items : (items[0] || '')
 
-        if (items.length > 1) return items.map(item => this.value(item))
+        if (items.length > 1) return items.map(item => this.__value(item))
         return this.__tokens(values).map(token => this.__token(token))
     }
 
     /**
-     * get value and details of rule (one item of a comma list)
+     * value of one item of a comma list
+     * @private
      * @param {string} values
      * @returns {string|Array|FunctionRule}
      */
-    value(values) {
+    __value(values) {
         if (!this.__hasFunction(values)) return values
         const tokens = this.__tokens(values)
         return tokens.length > 1 ? tokens.map(t => this.__token(t)) : this.__token(tokens[0])
@@ -86,7 +80,7 @@ class Rule {
      * @private
      */
     __hasFunction(value) {
-        return value.replace(/"(\\.|[^"\\])*"|'(\\.|[^'\\])*'/g, ICSS.EMPTY).includes(ICSS.BRACKET.BEGIN)
+        return value.replace(/"(\\.|[^"\\])*"|'(\\.|[^'\\])*'/g, '').includes('(')
     }
 
     /**
@@ -94,7 +88,7 @@ class Rule {
      * @private
      */
     __tokens(value) {
-        return ICSS.SPLIT_SAFE(value, ' ').map(t => t.trim()).filter(t => t != ICSS.EMPTY)
+        return splitSafe(value, ' ').map(t => t.trim()).filter(t => t != '')
     }
 
     /**
@@ -105,65 +99,64 @@ class Rule {
         const fn = token.match(/^([a-zA-Z_-][\w-]*)?\(([\s\S]*)\)$/)
         if (!fn) return token
 
-        const [ , name = ICSS.EMPTY, args ] = fn
+        const [ , name = '', args ] = fn
         // url() has one raw argument (it can have spaces, `:`, `;`, `,`)
         if (name.toLowerCase() == 'url') return new FunctionRule(name, args.trim())
 
-        const byComma = ICSS.SPLIT_SAFE(args, ICSS.COMMA)
+        const byComma = splitSafe(args, ',')
         const parts = (byComma.length > 1 ? byComma : this.__tokens(args))
-            .map(p => p.trim()).filter(p => p != ICSS.EMPTY)
-            .map(p => byComma.length > 1 ? this.value(p) : this.__token(p))
+            .map(p => p.trim()).filter(p => p != '')
+            .map(p => byComma.length > 1 ? this.__value(p) : this.__token(p))
 
-        return new FunctionRule(name, parts.length > 1 ? parts : (parts[0] == null ? ICSS.EMPTY : parts[0]))
+        return new FunctionRule(name, parts.length > 1 ? parts : (parts[0] == null ? '' : parts[0]))
     }
 
     /**
-     * trait unit value: `10px` -> { value: 10, unit: 'PIXELS' }
+     * values with units: `10px` -> { value: 10, unit: 'PIXELS' }
      * a comma list has the values of each item (`values: [[...], [...]]`)
+     * @private
      * @param {string} values
-     * @property values
-     * @returns {string}
+     * @returns {object[]|object[][]}
      */
-    setUnit(values) {
+    __units(values) {
         const unit = token => {
             const fn = token.match(/^([a-zA-Z_-][\w-]*)\(/)
             if (fn) return { value: fn[1], unit: IUnit.NO_UNIT }
 
             const number = token.match(/^([-+]?(\d*\.)?\d+(e[-+]?\d+)?)([a-zA-Z%]*)$/i)
             if (!number) return { value: token, unit: IUnit.NO_UNIT }
-            return { value: parseFloat(number[1]), unit: this.unity(token) }
+            return { value: parseFloat(number[1]), unit: this.__unit(token) }
         }
 
-        const items = ICSS.SPLIT_SAFE(values, ICSS.COMMA).map(v => v.trim()).filter(v => v != ICSS.EMPTY)
-        this.values = items.length > 1
+        const items = splitSafe(values, ',').map(v => v.trim()).filter(v => v != '')
+        return items.length > 1
             ? items.map(item => this.__tokens(item).map(unit))
             : this.__tokens(values).map(unit)
-
-        return values
     }
 
     /**
-     * has important declaration
+     * `!important` only at the end of the value
+     * @private
      * @param {string} value
-     * @property isImportant
-     * @returns string
+     * @returns {string} value without `!important`
      */
-    important(value) {
+    __important(value) {
         const important = /\s*!\s*important\s*$/i
         this.isImportant = important.test(value)
 
-        return this.isImportant ? value.replace(important, ICSS.EMPTY).trim() : value
+        return this.isImportant ? value.replace(important, '').trim() : value
     }
 
     /**
-     * set property unit
-     * @property unit
+     * unit name of a value (`10px` -> 'PIXELS')
+     * @private
      * @param {string} value
+     * @returns {string}
      */
-     unity(value) {
-        let u = value.replace(/^[-+]?(\d*\.)?\d+(e[-+]?\d+)?/i, ''),
-            unity = IUnit.NO_UNIT;
-        Object.entries(IUnit).map(([name, unit]) => {
+    __unit(value) {
+        const u = value.replace(/^[-+]?(\d*\.)?\d+(e[-+]?\d+)?/i, '')
+        let unity = IUnit.NO_UNIT
+        Object.entries(IUnit).forEach(([name, unit]) => {
             if (unit == u || unit.toLowerCase() == u.toLowerCase()) unity = name
         })
 

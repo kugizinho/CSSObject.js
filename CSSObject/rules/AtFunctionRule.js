@@ -16,18 +16,13 @@ class AtFunctionRule extends DescriptorsRule {
      */
     header(prelude) {
         const [ name ] = prelude.split('(')
-        const params = this.brackets(prelude)[0] || ''
+        const open = prelude.indexOf('('), close = prelude.lastIndexOf(')')
+        const params = open < 0 ? '' : prelude.slice(open + 1, close)
         const returns = prelude.split(/\)\s*returns\s+/)[1]
         this.name = name.trim()
         this.parameters = params.split(',').map(p => p.trim()).filter(p => p != '')
             .map(p => { const [ name, ...type ] = p.split(/\s+/); return { name, type: type.join(' ') || null } })
         this.returns = returns ? returns.trim() : null
-    }
-
-    /** text inside the first brackets */
-    brackets(text) {
-        const open = text.indexOf('('), close = text.lastIndexOf(')')
-        return open < 0 ? [] : [text.slice(open + 1, close)]
     }
 
 }

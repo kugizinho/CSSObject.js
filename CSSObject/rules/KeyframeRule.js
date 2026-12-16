@@ -1,31 +1,19 @@
-import BlocksParser from "../parser/BlocksParser.js"
-import ParserBlock from "../parser/ParserBlock.js"
-import ICSS from "../enums/ICSS.js"
-
-
 /**
  * Class KeyframeRule
+ * `@keyframes name { from { ... } 50% { ... } to { ... } }`
+ * @see https://developer.mozilla.org/en-US/docs/Web/CSS/Reference/At-rules/@keyframes
  * @class KeyframeRule
  */
-class KeyframeRule extends BlocksParser(ParserBlock) {
+class KeyframeRule {
 
     /**
      * Initialize KeyframeRule
-     * @param {string} name animation name
-     * @param {string} keyframe css blocks
-     * @returns {KeyframeRule}
+     * @param {string} prelude animation name
+     * @param {{blocks: BlockRule[]}} content keyframe blocks read by the parser
      */
-    constructor(name, keyframe) {
-        super()
-
-        this.name = name
-        this.keyframe = keyframe
-        return this
-    }
-
-    set keyframe(values) {
-        let blcks = ICSS.SPLIT_BLOCKS(values)
-        this.blocks = blcks.map(b => this.block(b.trim()))
+    constructor(prelude, { blocks = [] } = {}) {
+        this.name = (prelude || '').trim()
+        this.blocks = blocks
     }
 
 }

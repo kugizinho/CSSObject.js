@@ -3,7 +3,7 @@ export const localExpected =  {
     filename: null,
     comments: [],
     css: '*{color:red}body{background-color:blue}',
-    statments: {
+    statements: {
         charsets: [],
         imports: [],
         medias: [],
@@ -83,7 +83,7 @@ export const externalExpected =  {
     filename: 'style.css',
     comments: [],
     css: '*{color:red}body{background-color:blue}',
-    statments: {
+    statements: {
         charsets: [],
         imports: [],
         medias: [],

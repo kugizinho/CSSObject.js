@@ -4,6 +4,12 @@ import Stylesheet from "./parser/Stylesheet.js"
 /**
  * CSSObject Main Class
  * parse yours css files and local stylesheets
+ *
+ *   // callback (chainable)
+ *   CSSObj.local(sheet => ...).external(sheet => ...)
+ *
+ *   // promise (all stylesheets)
+ *   const sheets = await CSSObj.external()
  */
  class CSSObject {
 
@@ -26,23 +32,29 @@ import Stylesheet from "./parser/Stylesheet.js"
     options(options = {}) {
         this.__defaultOptions__ = {
 
-            /** 
+            /**
              * load only especified css files, if used `ignore_files` isn't used
              * @type string[]
              */
             only_files: (options.only_files || []),
 
-            /** 
+            /**
              * ignore css files
              * @type string[]
              */
             ignore_files: (options.ignore_files || []),
 
-            /** 
+            /**
              * load minified css (default `true`)
              * @type boolean
              */
             load_min: (options.load_min ?? true),
+
+            /**
+             * build the references of the stylesheets (default `true`)
+             * @type boolean
+             */
+            references: (options.references ?? true),
         }
 
         this._options = { ...this.__defaultOptions__, ...options }
@@ -52,70 +64,108 @@ import Stylesheet from "./parser/Stylesheet.js"
     /**
      * get static stylesheet
      * @param {string} text css text
-     * @param {object} callback callback
+     * @param {function} callback callback
+     * @returns {CSSObject|Stylesheet|null} with callback `this` (chainable), without the stylesheet
      */
-    static(text, callback) {
-        let style = new Stylesheet(text)
-        if (typeof text == 'string') callback(style)
+    static(text, callback = null) {
+        const style = typeof text == 'string' ? this.__stylesheet(text) : null
+        if (!callback) return style
 
+        if (style) callback(style)
         return this
     }
 
     /**
-     * get local stylesheets
-     * @param {object} callback callback function
-     * @param {boolean} all return all stylesheets in callback
+     * get local stylesheets (`<style>`)
+     * @param {function} callback callback (called for each stylesheet)
+     * @returns {CSSObject|Promise<Stylesheet[]>} with callback `this` (chainable), without a promise
      */
-    local(callback, all = false) {
-        let styles = []
-        Object.values(document.styleSheets).forEach((sheet, index) => {
-            if (sheet.ownerNode != null && sheet.ownerNode.nodeName != 'LINK')
-                if (sheet.ownerNode.innerText != "") {
-                    let filename = sheet.ownerNode.dataset.name || null
-                    if (this._options.only_files.length == 0 && this._options.ignore_files.includes(filename)) return
-                    if (this._options.only_files.length > 0 && !this._options.only_files.includes(filename)) return
+    local(callback = null) {
+        const styles = this.__sheets()
+            .filter(sheet => sheet.ownerNode.nodeName != 'LINK')
+            .filter(sheet => (sheet.ownerNode.textContent || '').trim() != '')
+            .map(sheet => ({ sheet, filename: sheet.ownerNode.dataset?.name || null }))
+            .filter(({ filename }) => this.__accept(filename))
+            .map(({ sheet, filename }) => this.__stylesheet(sheet.ownerNode.textContent, filename))
 
-                    let style = new Stylesheet(sheet.ownerNode.innerText, filename)
-                    all ? styles.push(style) : callback(style)
-                }
-        })
+        if (!callback) return Promise.resolve(styles)
 
-        if (styles.length > 0) callback(styles)
+        styles.forEach(style => callback(style))
         return this
     }
 
     /**
-     * get external css (link)
-     * @param {object} callback callback
+     * get external stylesheets (`<link>`)
+     * @param {function} callback callback (called for each stylesheet)
+     * @returns {CSSObject|Promise<Stylesheet[]>} with callback `this` (chainable), without a promise
+     *   (rejected if a stylesheet can't be loaded)
      */
-    external(callback) {
-        Object.values(document.styleSheets).forEach(sheet => {
-            if (sheet.ownerNode && sheet.ownerNode.nodeName == 'LINK') {
-                this.__external(sheet.href, callback)
-            }
-        })
-        
+    external(callback = null) {
+        const loads = this.__sheets()
+            .filter(sheet => sheet.ownerNode.nodeName == 'LINK' && sheet.href)
+            .map(sheet => [ sheet.href, this.__filename(sheet.href) ])
+            .filter(([, filename]) => this.__accept(filename))
+            .map(([ link, filename ]) => this.__external(link, filename))
+
+        if (!callback) return Promise.all(loads)
+
+        loads.forEach(load => load
+            .then(style => callback(style))
+            .catch(err => console.error(err)))
         return this
     }
 
     /**
-     * load external stylesheets
+     * document stylesheets with owner node (`<style>` or `<link>`)
+     * @private
+     * @returns {CSSStyleSheet[]}
+     */
+    __sheets() {
+        return Array.from(document.styleSheets).filter(sheet => sheet.ownerNode != null)
+    }
+
+    /**
+     * new stylesheet with the options
+     * @private
+     */
+    __stylesheet(text, filename = null) {
+        return new Stylesheet(text, filename, { references: this._options.references })
+    }
+
+    /**
+     * file name of a link, without query and hash (`a/b.min.css?v=2#x` -> `b.min.css`)
+     * @private
+     * @param {string} link
+     * @returns {string}
+     */
+    __filename(link) {
+        return link.split(/[?#]/).shift().split('/').pop()
+    }
+
+    /**
+     * the file can be loaded? (`only_files`, `ignore_files` and `load_min` options)
+     * @private
+     * @param {string|null} filename
+     * @returns {boolean}
+     */
+    __accept(filename) {
+        const { only_files, ignore_files, load_min } = this._options
+        if (!load_min && filename && filename.endsWith('.min.css')) return false
+        if (only_files.length > 0) return only_files.includes(filename)
+        return !ignore_files.includes(filename)
+    }
+
+    /**
+     * load external stylesheet
+     * @private
      * @param {string} link link to external stylesheet
-     * @returns reponse (promise)
-     * @private don't use please
+     * @param {string} filename
+     * @returns {Promise<Stylesheet>}
      */
-    async __external(link, callback) {
-        let filename = link.split('/').pop()
-        let is_min = filename.endsWith('.min.css')
-        if (!this._options.load_min && is_min) return
-        if (this._options.only_files.length == 0 && this._options.ignore_files.includes(filename)) return
-        if (this._options.only_files.length > 0 && !this._options.only_files.includes(filename)) return
-
-        return await (fetch(link))
-            .then(res => res.text())
-            .then(css => callback(new Stylesheet(css, filename)))
-            .catch(err => console.error(err))
-
+    async __external(link, filename) {
+        const res = await fetch(link)
+        if (!res.ok) throw new Error(`CSSObject: ${link} (${res.status})`)
+        return this.__stylesheet(await res.text(), filename)
     }
 }
 

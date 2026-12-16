@@ -1,4 +1,4 @@
-import StatmentRule from "./groups/StatmentRule.js"
+import StatementRule from "./groups/StatementRule.js"
 
 
 /**
@@ -8,7 +8,7 @@ import StatmentRule from "./groups/StatmentRule.js"
  * @see https://developer.mozilla.org/en-US/docs/Web/CSS/Reference/At-rules/@namespace
  * @class NamespaceRule
  */
-class NamespaceRule extends StatmentRule {
+class NamespaceRule extends StatementRule {
 
     /**
      * read prefix and url

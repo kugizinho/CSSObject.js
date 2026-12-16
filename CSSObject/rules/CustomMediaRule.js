@@ -1,4 +1,4 @@
-import StatmentRule from "./groups/StatmentRule.js"
+import StatementRule from "./groups/StatementRule.js"
 
 
 /**
@@ -8,7 +8,7 @@ import StatmentRule from "./groups/StatmentRule.js"
  * @see https://developer.mozilla.org/en-US/docs/Web/CSS/Reference/At-rules/@custom-media
  * @class CustomMediaRule
  */
-class CustomMediaRule extends StatmentRule {
+class CustomMediaRule extends StatementRule {
 
     /**
      * read name and query

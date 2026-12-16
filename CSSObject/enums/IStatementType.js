@@ -1,12 +1,12 @@
 /**
- * @enum IStatmentType
- * Types of CSS at-rules (statments), by what they contain
+ * @enum IStatementType
+ * Types of CSS at-rules (statements), by what they contain
  * @see https://developer.mozilla.org/en-US/docs/Web/CSS/Guides/Syntax/At-rules
  */
-const IStatmentType = {
+const IStatementType = {
 
     /** ends with `;` (ex: `@import url(a.css);`) */
-    STATMENT: 'STATMENT',
+    STATEMENT: 'STATEMENT',
 
     /** block with rule blocks inside (ex: `@media (...) { .a {...} }`) */
     GROUP: 'GROUP',
@@ -26,4 +26,4 @@ const IStatmentType = {
 }
 
 
-export default IStatmentType
+export default IStatementType

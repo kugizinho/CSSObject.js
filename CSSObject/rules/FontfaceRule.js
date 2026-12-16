@@ -3,27 +3,18 @@ import DescriptorsRule from "./groups/DescriptorsRule.js"
 
 /**
  * Class FontfaceRule
+ * `@font-face { font-family: Name; src: url(font.woff2); }`
+ * @see https://developer.mozilla.org/en-US/docs/Web/CSS/Reference/At-rules/@font-face
  * @class FontfaceRule
  */
 class FontfaceRule extends DescriptorsRule {
 
     /**
-     * Initialize FontfaceRule
-     * @param {string} fontface
-     * @returns {FontfaceRule}
+     * the name is the `font-family` descriptor (`null` without it)
      */
-    constructor(fontface) {
-        super()
-
-        this.fontface = fontface
-        return this
-    }
-
-    set fontface(values) {
-        this.rules = this.rules(values)
-        let r = this.rules
-
-        this.name = r.find(r => r.prop == 'font-family').value
+    header() {
+        const family = this.rules.find(r => r.prop == 'font-family')
+        this.name = family ? family.value : null
     }
 
 }

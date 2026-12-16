@@ -1,5 +1,5 @@
 import Stylesheet from '../CSSObject/parser/Stylesheet';
-import StatmentRule from '../CSSObject/rules/groups/StatmentRule';
+import StatementRule from '../CSSObject/rules/groups/StatementRule';
 import GroupRule from '../CSSObject/rules/groups/GroupRule';
 import ConditionalGroupRule from '../CSSObject/rules/groups/ConditionalGroupRule';
 import DescriptorsRule from '../CSSObject/rules/groups/DescriptorsRule';
@@ -36,12 +36,12 @@ const style = new Stylesheet(`
 @font-face { font-family: A; src: url(a.woff); }
 .top { color: black; }
 `);
-const st = style.statments;
+const st = style.statements;
 
 describe('Base classes (rules/groups)', () => {
     it('every rule extends the base class of its type', () => {
         [st.namespaces, st.custommedias, st.charsets].flat()
-            .forEach(r => expect(r).toBeInstanceOf(StatmentRule));
+            .forEach(r => expect(r).toBeInstanceOf(StatementRule));
         [st.layers, st.scopes, st.startingstyles].flat()
             .forEach(r => expect(r).toBeInstanceOf(GroupRule));
         [st.supports, st.containers, st.documents, st.medias].flat()
@@ -55,15 +55,15 @@ describe('Base classes (rules/groups)', () => {
         expect(st.medias[0]).toBeInstanceOf(MediaRule);
         expect(st.fontfaces[0]).toBeInstanceOf(FontfaceRule);
         expect(st.charsets[0]).toBeInstanceOf(CharsetRule);
-        expect(new ImportRule('a.css')).toBeInstanceOf(StatmentRule);
+        expect(new ImportRule('a.css')).toBeInstanceOf(StatementRule);
     });
 
-    it('statments are removed from the top-level blocks', () => {
+    it('statements are removed from the top-level blocks', () => {
         expect(style.blocks.map(b => b.query)).toEqual(['.top']);
     });
 });
 
-describe('Statments', () => {
+describe('Statements', () => {
     it('@namespace', () => {
         expect(st.namespaces[0]).toEqual({ prefix: 'svg', url: 'http://www.w3.org/2000/svg' });
     });
@@ -74,7 +74,7 @@ describe('Statments', () => {
 });
 
 describe('Groups', () => {
-    it('@layer (statment and block forms)', () => {
+    it('@layer (statement and block forms)', () => {
         expect(st.layers[0].names).toEqual(['reset', 'theme']);
         expect(st.layers[0].blocks).toEqual([]);
         expect(st.layers[1].names).toEqual(['theme']);
@@ -97,7 +97,7 @@ describe('Conditional groups', () => {
         const [ grid, has ] = st.supports;
         expect(grid.conditions.map(c => [c.prop, c.value])).toEqual([['display', 'grid'], ['display', 'inline-grid']]);
         expect(grid.blocks.map(b => b.query)).toEqual(['.grid']);
-        expect(grid.statments.medias[0].query).toBe('(min-width: 600px)');
+        expect(grid.statements.medias[0].query).toBe('(min-width: 600px)');
         expect(has.selectors).toEqual([':has(a)']);
     });
 
@@ -150,10 +150,10 @@ describe('Descriptors', () => {
     });
 });
 
-describe('References with the new statments', () => {
-    it('blocks of groups know their statment', () => {
-        expect(st.supports[0].blocks[0].references.statment).toBe(st.supports[0]);
-        expect(st.layers[1].blocks[0].references.statment).toBe(st.layers[1]);
+describe('References with the new statements', () => {
+    it('blocks of groups know their statement', () => {
+        expect(st.supports[0].blocks[0].references.statement).toBe(st.supports[0]);
+        expect(st.layers[1].blocks[0].references.statement).toBe(st.layers[1]);
     });
 
     it('JSON output works', () => {
@@ -170,15 +170,15 @@ describe('Vendor prefixes', () => {
 .b { color: blue }`);
 
     it('prefixed at-rules are read as the at-rule, with the vendor', () => {
-        expect(vendor.statments.keyframes.map(k => [k.name, k.vendor])).toEqual([
+        expect(vendor.statements.keyframes.map(k => [k.name, k.vendor])).toEqual([
             ['fade', '-webkit-'], ['fade', undefined], ['spin', '-o-'],
         ]);
-        expect(vendor.statments.documents[0].vendor).toBe('-moz-');
-        expect(vendor.statments.documents[0].blocks[0].query).toBe('.a');
+        expect(vendor.statements.documents[0].vendor).toBe('-moz-');
+        expect(vendor.statements.documents[0].blocks[0].query).toBe('.a');
     });
 
     it('vendor only exists when there is a prefix', () => {
-        expect(Object.keys(vendor.statments.keyframes[1])).not.toContain('vendor');
+        expect(Object.keys(vendor.statements.keyframes[1])).not.toContain('vendor');
     });
 
     it('prefixed at-rules are not blocks anymore', () => {
@@ -186,6 +186,6 @@ describe('Vendor prefixes', () => {
     });
 
     it('comments link to prefixed at-rules', () => {
-        expect(vendor.comments[0].references.statment).toBe(vendor.statments.keyframes[0]);
+        expect(vendor.comments[0].references.statement).toBe(vendor.statements.keyframes[0]);
     });
 });

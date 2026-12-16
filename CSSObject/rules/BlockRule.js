@@ -1,22 +1,17 @@
 /**
  * Class BlockRule
+ * a block (`query { rules }`)
+ * with css nesting it can have `nesting`, `children`, `blocks`, `statements`
+ * (parent) or `nested` (inside another block), set by the parser
  * @class BlockRule
  */
 class BlockRule {
 
     /**
      * Initialize BlockRule
-     * @param {string} block
+     * @param {{query: string, selectors: Selector[], rules: Rule[]}} block
      */
-    constructor(block) {
-        this.block = block
-    }
-
-    /**
-     * set block rule
-     * @param {object} block block with query, selectors and rules
-     */
-    set block({query, selectors, rules}) {
+    constructor({ query, selectors, rules }) {
         this.query = query
         this.selectors = selectors
         this.rules = rules

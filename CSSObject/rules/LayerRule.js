@@ -3,7 +3,7 @@ import GroupRule from "./groups/GroupRule.js"
 
 /**
  * Class LayerRule
- * cascade layer (block or statment form)
+ * cascade layer (block or statement form)
  * `@layer base, theme;  |  @layer base { ... }`
  * @see https://developer.mozilla.org/en-US/docs/Web/CSS/Reference/At-rules/@layer
  * @class LayerRule

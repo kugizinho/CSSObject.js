@@ -26,13 +26,17 @@ import Pseudo from "../queries/Pseudo.js"
      * @param {string} value
      */
     type(value) {
-        Object.entries(ISelector).map(([selector, char]) => {
-            if (value.substr(0, 3).replace(/[0-9a-z-_]+/g, '') == char)
-                this.type = selector
+        const v = value.trim()
+        if (v == ISelector.FromKeyframeSelector) return this.type = 'FromKeyframeSelector'
+        if (v == ISelector.ToKeyframeSelector) return this.type = 'ToKeyframeSelector'
+        if (/^[-+]?(\d*\.)?\d+%$/.test(v)) return this.type = 'PercentageSelector'
 
-            if (char == ISelector.ToKeyframeSelector || char == ISelector.FromKeyframeSelector) 
-                if (value.startsWith(char)) this.type = selector
-        })
+        // by the first character(s): `::` before `:`
+        const types = Object.entries(ISelector)
+            .filter(([, char]) => char != ICSS.EMPTY && !/^[a-z]/.test(char) && char != ISelector.PercentageSelector)
+            .sort(([, a], [, b]) => b.length - a.length)
+        const found = types.find(([, char]) => v.startsWith(char))
+        this.type = found ? found[0] : 'HTMLSelector'
     }
 
     /**
@@ -41,13 +45,14 @@ import Pseudo from "../queries/Pseudo.js"
      */
     combiner(value) {
         this.hasCombiner = false
-        let v = value.replace('~=', '/=/')
+        // split safe: combiners inside `[...]`, `(...)` or quotes are not combiners
+        // (ex: `[title="a b"]`, `:nth-child(2n+1)`, `:is(.a ~ .b)`)
         Object.entries(ICombiner).map(([combiner, char]) => {
-            if (v.includes(char)) {
+            const selectors = ICSS.SPLIT_SAFE(value, char).map(s => s.trim()).filter(s => s != ICSS.EMPTY)
+            if (selectors.length > 1) {
                 this.hasCombiner = true
                 this.combiner = combiner
-                this.selectors = v.split(char)
-                    .map(s => new Selector(s.trim().replace('/=/', '~=')))
+                this.selectors = selectors.map(s => new Selector(s))
             }
         })
     }
@@ -57,16 +62,24 @@ import Pseudo from "../queries/Pseudo.js"
      * @param {string} value
      */
     pseudo(value) {
-        let selct = value.replace(ISelector[this.type], ICSS.EMPTY)
-        let tag = selct.replace(/[0-9a-z-_*+^~$=|\'\'\"\"\[\]]+/, '')
-        let sign = tag.substring(0, 2).replace(/[a-z-]/g, '')
-        if (ICSS.PSEUDO.KEYS.includes(sign)) {
-            let pseudos = tag.split(sign)
-                .filter(p => p != ICSS.EMPTY)
-                .map(p => new Pseudo(sign + p))
-            
-            this.pseudo = pseudos.length > 1 ? pseudos : pseudos[0]
+        // pseudos start at the first `:` or `@` outside `[...]`, `(...)` and quotes
+        const starts = []
+        let depth = 0, quote = null
+        for (let i = 0; i < value.length; i++) {
+            const char = value[i]
+            if (quote) { if (char == quote) quote = null; continue }
+            if (char == '"' || char == "'") { quote = char; continue }
+            if (char == '(' || char == '[') depth++
+            if (char == ')' || char == ']') depth--
+            if (depth > 0) continue
+            if (char == ICSS.PSEUDO.EVENT) starts.push(i)
+            if (char == ICSS.PSEUDO.CLASS && value[i - 1] != ICSS.PSEUDO.CLASS) starts.push(i)
         }
+
+        // a selector that is a pseudo (ex: `:root`) keeps its first pseudo as name
+        const own = starts[0] == 0 ? starts.slice(1) : starts
+        const pseudos = own.map((start, i) => new Pseudo(value.slice(start, own[i + 1])))
+        if (pseudos.length > 0) this.pseudo = pseudos.length > 1 ? pseudos : pseudos[0]
     }
 
     /**

@@ -36,9 +36,8 @@ import IPseudo from "../enums/IPseudo.js"
      */
     set values(values) {
         if (values.includes(ICSS.BRACKET.BEGIN)) {
-            this.value = values
-                .split(ICSS.BRACKET.BEGIN).pop()
-                .split(ICSS.BRACKET.END).shift()
+            // from the first `(` to the last `)` (ex: `:is(:not(.a))` -> `:not(.a)`)
+            this.value = values.slice(values.indexOf(ICSS.BRACKET.BEGIN) + 1, values.lastIndexOf(ICSS.BRACKET.END))
 
             this.name = this.name.replace(`(${this.value})`, '')
         } else { delete this.value }

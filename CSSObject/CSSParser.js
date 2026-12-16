@@ -32,8 +32,7 @@ class CSSParser extends ReferencesParser(StatmentsParser(BlocksParser(ParserBloc
     parse(style) {
         this.comments = this.comment(style)
         this.css = this.clean(style)
-        this.blocks = this.statments()
-            .split(ICSS.BLOCK.END)
+        this.blocks = ICSS.SPLIT_SAFE(this.statments(), ICSS.BLOCK.END)
             .filter(i => i.trim() != "")
             .map(b => this.block(b))
 
@@ -48,8 +47,13 @@ class CSSParser extends ReferencesParser(StatmentsParser(BlocksParser(ParserBloc
      * @returns string
      */
     clean(cssText) {
-        let css = cssText.replace(/\/\*[\s\S]*?(\*\/|$)/g, ICSS.EMPTY)
-        css = ICSS.REGEX_REPLACE(css, {'\n': '', '\r': '', '\t': '', '  ': ''})
+        // remove comments by their position (a `/*` inside strings isn't a comment)
+        let css = ICSS.EMPTY, last = 0
+        this.comments.forEach(c => {
+            css += cssText.slice(last, c.offset[0])
+            last = c.offset[1]
+        })
+        css = ICSS.NORMALIZE(css + cssText.slice(last))
         
         return css.trim()
     }

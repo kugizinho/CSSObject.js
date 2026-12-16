@@ -34,7 +34,7 @@ class FunctionRule {
             if (value.length < 2) return
 
             this.value = value.map(val => {
-                if (val.includes(ICSS.BRACKET.BEGIN)) {
+                if (typeof val == 'string' && val.includes(ICSS.BRACKET.BEGIN)) {
                     let [ name, values ] = val.split(ICSS.BRACKET.BEGIN).map(v => v.trim())
                     return new FunctionRule(name, values)
                 } else { return val }

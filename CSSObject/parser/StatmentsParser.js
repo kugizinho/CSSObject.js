@@ -68,19 +68,28 @@ const StatmentsParser = (Base) => class extends Base {
         // events `.btn@click`) and spaced braces (`} }`) don't break statments
         while (i < css.length) {
             const char = css[i]
+
+            // strings: braces and `@` inside them are just text
+            if (char == '"' || char == "'") {
+                const end = this.__stringEnd(css, i)
+                rest += css.slice(i, end + 1)
+                i = end + 1
+                continue
+            }
+
             if (char == ICSS.BLOCK.BEGIN) depth++
             if (char == ICSS.BLOCK.END) depth--
 
             const stat = depth == 0 && char == ICSS.AT && this.__statmentAt(css, i)
             if (!stat) { rest += char; i++; continue }
 
-            const [ key, { KEY, LIST, FORMS } ] = stat
+            const [ key, { KEY, LIST } ] = stat
             const DELIMITER = this.__statmentDelimiter(css, i, stat[1])
             const end = this.__statmentEnd(css, i, DELIMITER)
 
             // statments with a rule class: `new Rule(prelude, body)`
             if (STATMENT_RULES[key] && !this[key.toLowerCase()]) {
-                const open = css.indexOf(ICSS.BLOCK.BEGIN, i)
+                const open = this.__indexOutside(css, ICSS.BLOCK.BEGIN, i)
                 const isBlock = DELIMITER != ICSS.SEMICOLON && open >= 0 && open < end
                 const prelude = css.slice(i + 1 + KEY.length, isBlock ? open : end).trim()
                 const body = isBlock ? css.slice(open + 1, end - 1) : null
@@ -111,8 +120,8 @@ const StatmentsParser = (Base) => class extends Base {
      */
     __statmentDelimiter(css, index, { DELIMITER, FORMS = [] }) {
         if (!FORMS.includes(IStatmentType.STATMENT)) return DELIMITER
-        const open = css.indexOf(ICSS.BLOCK.BEGIN, index)
-        const semicolon = css.indexOf(ICSS.SEMICOLON, index)
+        const open = this.__indexOutside(css, ICSS.BLOCK.BEGIN, index)
+        const semicolon = this.__indexOutside(css, ICSS.SEMICOLON, index)
         return semicolon >= 0 && (open < 0 || semicolon < open) ? ICSS.SEMICOLON : DELIMITER
     }
 
@@ -131,17 +140,40 @@ const StatmentsParser = (Base) => class extends Base {
      * @private
      */
     __statmentEnd(css, index, delimiter) {
-        if (delimiter == ICSS.SEMICOLON) {
-            const end = css.indexOf(ICSS.SEMICOLON, index)
-            return end < 0 ? css.length : end
-        }
-
         let depth = 0
         for (let i = index; i < css.length; i++) {
+            if (css[i] == '"' || css[i] == "'") { i = this.__stringEnd(css, i); continue }
+            if (delimiter == ICSS.SEMICOLON) {
+                if (css[i] == ICSS.SEMICOLON) return i
+                continue
+            }
             if (css[i] == ICSS.BLOCK.BEGIN) depth++
             if (css[i] == ICSS.BLOCK.END && --depth == 0) return i + 1
         }
         return css.length
+    }
+
+    /**
+     * index of a character outside strings (`-1` if not found)
+     * @private
+     */
+    __indexOutside(css, char, index) {
+        for (let i = index; i < css.length; i++) {
+            if (css[i] == '"' || css[i] == "'") { i = this.__stringEnd(css, i); continue }
+            if (css[i] == char) return i
+        }
+        return -1
+    }
+
+    /**
+     * end position of the string that starts at position (the closing quote)
+     * @private
+     */
+    __stringEnd(css, index) {
+        const quote = css[index]
+        let i = index + 1
+        while (i < css.length && css[i] != quote) i += css[i] == '\\' ? 2 : 1
+        return Math.min(i, css.length - 1)
     }
 
     /**
@@ -158,10 +190,24 @@ const StatmentsParser = (Base) => class extends Base {
      * @param {string} block
      */
     import(block) {
-        let [ url, where ] = block
-            .replace(' ', '|').split('|').map(i => i.trim())
+        // `url("a.css") layer(base) supports(display: grid) screen and (orientation: landscape)`
+        let [ url, ...rest ] = ICSS.SPLIT_SAFE(block, ' ').filter(t => t.trim() != ICSS.EMPTY)
+        let extras = {}
 
-        this.stats.imports.push(new ImportRule(url, where))
+        rest = rest.filter(token => {
+            if (/^layer(\(|$)/.test(token)) {
+                extras.layer = token.includes(ICSS.BRACKET.BEGIN) ? token.slice(6, -1).trim() : true
+                return false
+            }
+            if (token.startsWith('supports(')) {
+                extras.supports = token.slice(9, -1).trim()
+                return false
+            }
+            return true
+        })
+
+        const where = rest.join(' ').trim()
+        this.stats.imports.push(new ImportRule(url, where != ICSS.EMPTY ? where : null, extras))
     }
     
     /**

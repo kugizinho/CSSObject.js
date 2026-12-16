@@ -42,7 +42,7 @@ import Stylesheet from "./parser/Stylesheet.js"
              * load minified css (default `true`)
              * @type boolean
              */
-            load_min: (options.load_min || true),
+            load_min: (options.load_min ?? true),
         }
 
         this._options = { ...this.__defaultOptions__, ...options }
@@ -69,7 +69,7 @@ import Stylesheet from "./parser/Stylesheet.js"
     local(callback, all = false) {
         let styles = []
         Object.values(document.styleSheets).forEach((sheet, index) => {
-            if (sheet.ownerNode != null || sheet.ownerNode.childNodes.length > 0)
+            if (sheet.ownerNode != null && sheet.ownerNode.nodeName != 'LINK')
                 if (sheet.ownerNode.innerText != "") {
                     let filename = sheet.ownerNode.dataset.name || null
                     if (this._options.only_files.length == 0 && this._options.ignore_files.includes(filename)) return
@@ -90,7 +90,7 @@ import Stylesheet from "./parser/Stylesheet.js"
      */
     external(callback) {
         Object.values(document.styleSheets).forEach(sheet => {
-            if (sheet.ownerNode.nodeName == 'LINK') {
+            if (sheet.ownerNode && sheet.ownerNode.nodeName == 'LINK') {
                 this.__external(sheet.href, callback)
             }
         })
@@ -107,7 +107,7 @@ import Stylesheet from "./parser/Stylesheet.js"
     async __external(link, callback) {
         let filename = link.split('/').pop()
         let is_min = filename.endsWith('.min.css')
-        if (!this._options.load_min_css && is_min) return
+        if (!this._options.load_min && is_min) return
         if (this._options.only_files.length == 0 && this._options.ignore_files.includes(filename)) return
         if (this._options.only_files.length > 0 && !this._options.only_files.includes(filename)) return
 

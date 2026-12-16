@@ -11,6 +11,17 @@
     "license": "MIT",
     "type": "module",
     "main": "cssobject.js",
+    "module": "CSSObject/CSSObject.js",
+    "exports": {
+        ".": {
+            "import": "./CSSObject/CSSObject.js",
+            "default": "./cssobject.js"
+        },
+        "./cssobject.js": "./cssobject.js",
+        "./CSSObject/*": "./CSSObject/*"
+    },
+    "unpkg": "cssobject.js",
+    "jsdelivr": "cssobject.js",
     "scripts": {
         "test": "jest",
         "build-dev": "webpack --mode development",
@@ -35,7 +46,7 @@
         "babel-loader": "^8.2.2",
         "jest": "^27.4.7",
         "terser-webpack-plugin": "^5.2.4",
-        "webpack": "^5.52.1",
+        "webpack": "^5.113.0",
         "webpack-cli": "^4.8.0"
     }
 }

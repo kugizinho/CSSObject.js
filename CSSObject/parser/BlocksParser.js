@@ -18,7 +18,8 @@ const BlocksParser = (Base) => class extends Base {
      * @returns object
      */
      block(block) {
-        let [ query, rules ] = block.split(ICSS.BLOCK.BEGIN)
+        let [ query, ...rules ] = ICSS.SPLIT_SAFE(block, ICSS.BLOCK.BEGIN)
+        rules = rules.join(ICSS.BLOCK.BEGIN)
 
         return new BlockRule({
             query: query.trim(),
@@ -33,7 +34,7 @@ const BlocksParser = (Base) => class extends Base {
      * @returns Selector[]
      */
     selectors(query) {
-        return query.split(ICSS.COMMA)
+        return ICSS.SPLIT_SAFE(query, ICSS.COMMA)
             .map(s => new Selector(s.trim()))
     }
 
@@ -43,16 +44,16 @@ const BlocksParser = (Base) => class extends Base {
      * @returns Rule[]
      */
     rules(rules) {
-        rules = this.dataURI(rules)
-        
-        return rules.split(ICSS.SEMICOLON)
+        return ICSS.SPLIT_SAFE(rules || ICSS.EMPTY, ICSS.SEMICOLON)
             .filter(r => r.trim() != ICSS.EMPTY)
             .filter(r => !r.includes(ICSS.BRACKET.EMPTY))
-            .filter(r => !r.split(ICSS.DOTS).map(i => i.trim()).includes(ICSS.EMPTY))
             .map(rule => {
-                let [ prop, value ] = rule.split(ICSS.DOTS).map(i => i.trim())
-                return new Rule(prop, ICSS.REGEX_REPLACE(value, ICSS.DATA_URI.VALUES))
+                // property is before the first `:` (values can have `:`, ex: `url(http://...)`)
+                let [ prop, ...value ] = ICSS.SPLIT_SAFE(rule, ICSS.DOTS)
+                return [ prop.trim(), value.join(ICSS.DOTS).trim() ]
             })
+            .filter(([ prop, value ]) => prop != ICSS.EMPTY && value != ICSS.EMPTY)
+            .map(([ prop, value ]) => new Rule(prop, value))
     }
 
     /**
@@ -98,9 +99,21 @@ const BlocksParser = (Base) => class extends Base {
      * @returns CommentBlock[]
      */
     comment(cssText) {
-        let comments = [], index = 0
+        let comments = [], index = 0, quote = null
 
-        while ((index = cssText.indexOf(ICSS.COMMENT.BEGIN, index)) >= 0) {
+        while (index < cssText.length) {
+            const char = cssText[index]
+
+            // strings can have `/*` inside (ex: `content: "/*"`)
+            if (quote) {
+                if (char == '\\') index++
+                else if (char == quote) quote = null
+                index++
+                continue
+            }
+            if (char == '"' || char == "'") { quote = char; index++; continue }
+            if (!cssText.startsWith(ICSS.COMMENT.BEGIN, index)) { index++; continue }
+
             let end = cssText.indexOf(ICSS.COMMENT.END, index + 2)
             if (end < 0) end = cssText.length
 
@@ -109,7 +122,7 @@ const BlocksParser = (Base) => class extends Base {
             let last = first + text.split(ICSS.BREAK_LINE).length - 1
             let line = first == last ? first : Array.from({ length: last - first + 1 }, (_, i) => first + i)
 
-            comments.push(new CommentBlock(text, line, [index, end + 2]))
+            comments.push(new CommentBlock(text, line, [index, Math.min(end + 2, cssText.length)]))
             index = end + 2
         }
 
@@ -117,6 +130,8 @@ const BlocksParser = (Base) => class extends Base {
     }
 
     /**
+     * @deprecated not used by the parser since `ICSS.SPLIT_SAFE`
+     * (`:` and `;` inside `url(...)` are not split anymore)
      * find and replace keys of data URI's (data URI support)
      * @param {string} rules 
      * @returns {string}

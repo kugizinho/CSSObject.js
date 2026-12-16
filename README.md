@@ -70,6 +70,11 @@ CSSObj.options({load_min: false})
 ```
 
 <!-- Usage with full code -->
+Or from npm:
+```javascript
+import CSSObject from "cssobjectjs"
+```
+
 #### Full Usage Mode
 In your html, use `type="module"` in `<script>` tag:
 
@@ -306,7 +311,8 @@ CommentBlock:
 Rule:
   property: string
   value: string | string[] | FunctionRule
-  values: object[] # ex.: "10px" => [{value: 10, unit: "PIXELS"}]
+  values: object[] | object[][] # ex.: "10px" => [{value: 10, unit: "PIXELS"}]
+                                # comma list: "0 1px, 2px" => [[{...}, {...}], [{...}]]
   prop: string # alias to `property`
   isImportant: boolean
 ```
@@ -338,6 +344,8 @@ CharsetRule:
 ImportRule:
   url: string
   where: string[] # may contains Rule object
+  layer?: string | true # `layer` or `layer(name)`
+  supports?: string # `supports(<condition>)`
 ```
 
 ##### Font Face Rule

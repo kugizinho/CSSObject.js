@@ -3,11 +3,11 @@ import { localExpected, externalExpected } from './CSSObjectExpected';
 
 describe('Test the CSSObject in local stylesheet', () => {
     afterEach(() => {
-        jest.clearAllMocks();
+        jest.restoreAllMocks();
     });
 
     it('When we call the local function with local css loaded will receive the right return', () => {
-        window.Object.values = jest.fn().mockReturnValue([
+        jest.spyOn(Object, 'values').mockReturnValue([
             {
                 ownerNode: {
                     childNodes: [],
@@ -23,7 +23,7 @@ describe('Test the CSSObject in local stylesheet', () => {
     });
 
     it("When we call the local function without local css loaded the callback function is not called", () => {
-        window.Object.values = jest.fn().mockReturnValue([]);
+        jest.spyOn(Object, 'values').mockReturnValue([]);
         const cssObject = new CSSObject();
         cssObject.local(() => {
             expect(true).toBe(false);
@@ -32,11 +32,15 @@ describe('Test the CSSObject in local stylesheet', () => {
 });
 
 describe('Test the CSSObject in external stylesheet', () => {
+    afterEach(() => {
+        jest.restoreAllMocks();
+    });
+
     it('When we call the external function with external css loaded will receive the right return', done => {
         window.fetch = jest.fn().mockResolvedValue({
             text: () => Promise.resolve(externalExpected.css),
         });
-        window.Object.values = jest.fn().mockReturnValue([
+        jest.spyOn(Object, 'values').mockReturnValue([
             {
                 ownerNode: {
                     nodeName: 'LINK',
@@ -61,7 +65,7 @@ describe('Test the CSSObject in external stylesheet', () => {
         window.fetch = jest.fn().mockResolvedValue({
             text: () => Promise.resolve(''),
         });
-        window.Object.values = jest.fn().mockReturnValue([]);
+        jest.spyOn(Object, 'values').mockReturnValue([]);
         const cssObject = new CSSObject();
         cssObject.external(() => {
             expect(true).toBe(false);

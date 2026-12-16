@@ -1,6 +1,39 @@
 # Changelog
 CSSObject.js: A parser CSS in javascript vanilla
 
+## [Unreleased] - 1.7.3 Split Safe
+
+### Added
+- `ICSS.SPLIT_SAFE(text, separator)`: split that doesn't cut inside quotes, `(...)` and `[...]`
+- `ICSS.NORMALIZE(text)`: one space between tokens, keeps spaces inside strings
+- `@media` with `or` and range syntax (`(400px <= width <= 700px)` -> `min-width` / `max-width`)
+- range syntax in conditional groups (`@container (width > 300px)`)
+- `@import` with `layer()` and `supports()` (`ImportRule.layer`, `ImportRule.supports`)
+- `exports`, `module`, `unpkg` and `jsdelivr` in `package.json` (`import CSSObject from 'cssobjectjs'`)
+
+### Changed
+- every split of the parser uses `ICSS.SPLIT_SAFE` (same order of splits)
+- `Rule.values` of a comma list has the values of each item (`[[...], [...]]`)
+- `Rule.values` of a function is its name (`translate(10px)` -> `translate`)
+- selector type by the first character(s) (`a:hover` is `HTMLSelector`)
+- webpack `^5.113` (builds on Node 17+), bundle exports `CSSObject` and `CSSObj` (no manual edit)
+- tests restore `Object.values` mocks
+
+### Fixed
+- `;`, `}`, `{` and `/*` inside strings broke the parser
+- spaces inside strings removed (`"a  b"` -> `"ab"`) and between values (`1px\tsolid`)
+- data URI hack changed `=` and `&` of any value (`url(i.png?w=1&h=2)`, base64 padding)
+- `Rule.values` of comma lists was `[null, ...]`
+- `url("a b.png")`, `grid-template-areas` strings and `"Open Sans"` split by spaces
+- nested functions lost structure (`var(--a, var(--b, red))`)
+- `!important` detected by any `!` (`content: "hi!"`)
+- units in uppercase (`10PX`) and `0px` value as string
+- selectors split inside `:is(.a, .b)`, `[title="a b"]` and `:nth-child(2n+1)`
+- pseudos of `a:hover`, `li::before`, `#id.class:hover`, `a:hover::before`
+- option `load_min` was always `true` and checked with a wrong key (`.min.css` never loaded)
+- `local()` crashed with stylesheets without `ownerNode`
+- dates of 1.4.3 to 1.6.1 in this changelog (2022)
+
 ## [Unreleased] - 1.7.2 Statment Rules
 
 ### Added
@@ -50,19 +83,19 @@ CSSObject.js: A parser CSS in javascript vanilla
 - Trailing comment creating a fake comment with the rule text
 - Statments parser with `} }` (spaced braces) or `@` inside blocks
 
-## [1.6.1] - 2021-02-02
+## [1.6.1] - 2022-02-02
 
 ## Added
 - Change static method
 
-## [1.6.0] - 2021-02-01
+## [1.6.0] - 2022-02-01
 
 ## Added
 - Add static method
 - Add support to dataset (data-name) for local stylesheets
 - options to local stylesheets (ignore_files / only_files)
 
-## [1.5.0] - 2021-01-31
+## [1.5.0] - 2022-01-31
 
 ## Added
 - Support to multiples pseudos
@@ -70,7 +103,7 @@ CSSObject.js: A parser CSS in javascript vanilla
 - Rule unit values
 
 
-## [1.4.3] - 2021-01-28
+## [1.4.3] - 2022-01-28
 
 ### Changed
 - ES5 support to bundle file

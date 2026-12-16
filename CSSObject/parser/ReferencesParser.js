@@ -51,7 +51,7 @@ const ReferencesParser = (Base) => class extends Base {
             block.rules.forEach(rule => reference(rule, { block, statment, comments: [], variables: [] }))
         })
 
-        this.__statmentsOf().forEach(({ statment }) => {
+        this.__statmentsOf(true).forEach(({ statment }) => {
             reference(statment, { blocks: statment.blocks || [], comments: [] })
             ;(rulesOf(statment) || []).forEach(rule => reference(rule, { block: null, statment, comments: [], variables: [] }))
         })
@@ -70,8 +70,8 @@ const ReferencesParser = (Base) => class extends Base {
      */
     __blocksOf() {
         const blocks = (this.blocks || []).map(block => ({ block, statment: null }))
-        Object.keys(this.statments || {}).forEach(kind => this.statments[kind].forEach(statment =>
-            (statment.blocks || []).forEach(block => blocks.push({ block, statment }))))
+        this.__statmentsOf(true).forEach(({ statment }) =>
+            (statment.blocks || []).forEach(block => blocks.push({ block, statment })))
 
         return blocks
     }
@@ -89,9 +89,11 @@ const ReferencesParser = (Base) => class extends Base {
      * all statments of stylesheet with their kind
      * @private
      */
-    __statmentsOf() {
-        return Object.entries(this.statments || {})
-            .flatMap(([kind, list]) => list.map(statment => ({ kind, statment })))
+    __statmentsOf(nested = false, statments = this.statments) {
+        return Object.keys(statments || {}).flatMap(kind => statments[kind].flatMap(statment => [
+            { kind, statment },
+            ...(nested && statment.statments ? this.__statmentsOf(true, statment.statments) : []),
+        ]))
     }
 
     /**
@@ -127,7 +129,7 @@ const ReferencesParser = (Base) => class extends Base {
 
         const rules = [
             ...blocks.flatMap(({ block }) => block.rules),
-            ...this.__statmentsOf().flatMap(({ statment }) => rulesOf(statment) || []),
+            ...this.__statmentsOf(true).flatMap(({ statment }) => rulesOf(statment) || []),
         ]
 
         rules.forEach(rule => {
@@ -211,12 +213,21 @@ const ReferencesParser = (Base) => class extends Base {
         if (!cssText || comments.length == 0) return
         comments.forEach(c => reference(c, { block: null, rule: null, statment: null }))
 
-        const normalize = text => ICSS.REGEX_REPLACE(text, { '\n': '', '\r': '', '\t': '', '  ': '' }).trim()
+        const normalize = text => ICSS.NORMALIZE(text).trim()
         const lineOf = index => cssText.slice(0, index).split(ICSS.BREAK_LINE).length
 
         // parsed objects, consumed in document order
-        const queues = {}
-        this.__statmentsOf().forEach(({ kind, statment }) => (queues[kind] = queues[kind] || []).push(statment))
+        const queuesOf = statments => Object.fromEntries(Object.keys(statments || {})
+            .map(kind => [kind, [...statments[kind]]]))
+        const queues = queuesOf(this.statments)
+        // statments are taken from the parent statment (nested) or the stylesheet;
+        // a statment inside a block (css nesting) isn't parsed
+        const takeStatment = key => {
+            const top = stack[stack.length - 1]
+            if (top && top.type == 'block') return null
+            const from = top ? top.queues : queues
+            return (from?.[STATMENTS[key]] || []).shift() || null
+        }
         const topBlocks = [...(this.blocks || [])]
         const takeBlock = (list, query) => {
             const i = list.findIndex(b => b.query == query)
@@ -260,6 +271,16 @@ const ReferencesParser = (Base) => class extends Base {
         }
 
         while (i < cssText.length) {
+            // strings: `{`, `}`, `;` and `/*` inside them are just text
+            if (cssText[i] == '"' || cssText[i] == "'") {
+                const quote = cssText[i]
+                let end = i + 1
+                while (end < cssText.length && cssText[end] != quote) end += cssText[end] == '\\' ? 2 : 1
+                pending += cssText.slice(i, end + 1)
+                i = end + 1
+                continue
+            }
+
             if (cssText.startsWith(ICSS.COMMENT.BEGIN, i)) {
                 const comment = comments[commentIndex++]
                 const end = comment?.offset ? comment.offset[1] : (cssText.indexOf(ICSS.COMMENT.END, i) + 2 || cssText.length)
@@ -289,8 +310,13 @@ const ReferencesParser = (Base) => class extends Base {
 
                 if (prelude.startsWith(ICSS.AT)) {
                     const key = this.__statmentKey(prelude)
-                    const statment = key ? (queues[STATMENTS[key]] || []).shift() || null : null
-                    const entry = { type: 'statment', target: statment, blocks: statment?.blocks ? [...statment.blocks] : null, rules: rulesOf(statment) ? [...rulesOf(statment)] : null }
+                    const statment = key ? takeStatment(key) : null
+                    const entry = {
+                        type: 'statment', target: statment,
+                        blocks: statment?.blocks ? [...statment.blocks] : null,
+                        rules: rulesOf(statment) ? [...rulesOf(statment)] : null,
+                        queues: queuesOf(statment?.statments),
+                    }
                     stack.push(entry)
                     flushWaiting(stack.length - 1, { statment })
                 } else {
@@ -316,7 +342,7 @@ const ReferencesParser = (Base) => class extends Base {
                     const prelude = normalize(pending)
                     pending = ''
                     const key = this.__statmentKey(prelude)
-                    if (key) flushWaiting(stack.length, { statment: (queues[STATMENTS[key]] || []).shift() || null })
+                    if (key) flushWaiting(stack.length, { statment: takeStatment(key) })
                 }
             } else {
                 pending += char

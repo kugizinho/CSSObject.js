@@ -1,5 +1,6 @@
 const path = require('path')
 const TerserPlugin = require('terser-webpack-plugin')
+const { BannerPlugin } = require('webpack')
 
 module.exports = {
     entry: './CSSObject/CSSObject.js',
@@ -34,6 +35,12 @@ module.exports = {
     output: {
         path: path.resolve('./'),
         filename: 'cssobject.js',
-        library: 'CSSObject',
+        // global `CSSObject` is the class (not the module object)
+        library: { name: 'CSSObject', type: 'var', export: 'default' },
     },
+
+    plugins: [
+        // global alias `CSSObj` (instance of CSSObject), see README
+        new BannerPlugin({ banner: 'var CSSObj = new CSSObject();', raw: true, footer: true }),
+    ],
 }

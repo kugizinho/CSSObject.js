@@ -145,3 +145,25 @@ describe('JSON output', () => {
         expect(Object.keys(btn)).toEqual(['query', 'selectors', 'rules']);
     });
 });
+
+describe('References with nested statments', () => {
+    const nested = new Stylesheet(`@supports (display: grid) {
+  /* dentro */
+  @media (min-width: 1px) { .a { color: red; } }
+}
+/* fora */
+@media print { .a { color: blue; } }
+`);
+    const inner = nested.statments.supports[0].statments.medias[0];
+    const outer = nested.statments.medias[0];
+
+    it('a comment inside a group links to the nested statment, not the next one outside', () => {
+        expect(nested.comments[0].references.statment).toBe(inner);
+        expect(nested.comments[1].references.statment).toBe(outer);
+    });
+
+    it('blocks of nested statments are repeated with outside blocks', () => {
+        expect(inner.blocks[0].references.repeated).toContain(outer.blocks[0]);
+        expect(outer.blocks[0].references.repeated).toContain(inner.blocks[0]);
+    });
+});

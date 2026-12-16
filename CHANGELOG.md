@@ -1,6 +1,23 @@
 # Changelog
 CSSObject.js: A parser CSS in javascript vanilla
 
+## [Unreleased] - 1.7.2 Statment Rules
+
+### Added
+- Base classes by statment type in `rules/groups`: `StatmentRule`, `GroupRule`,
+  `ConditionalGroupRule` and `DescriptorsRule`
+- Rule classes for every at-rule: `@namespace`, `@custom-media`, `@layer` (statment and block),
+  `@scope`, `@starting-style`, `@supports`, `@container`, `@document`, `@property`,
+  `@counter-style`, `@page` (with margin at-rules), `@font-palette-values`, `@position-try`,
+  `@view-transition`, `@color-profile`, `@function`, `@font-feature-values`
+- Nested statments inside groups (ex: `@media` inside `@supports`)
+- `LIST` name of each statment in `ICSSStatments`
+
+### Changed
+- `MediaRule`, `FontfaceRule`, `CharsetRule` and `ImportRule` extend the base classes
+  (same output)
+- `Stylesheet.statments` has a list for every at-rule
+
 ## [Unreleased] - 1.7.1 Interfaces
 
 ### Added

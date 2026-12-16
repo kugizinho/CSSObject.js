@@ -1,12 +1,11 @@
-import BlocksParser from "../parser/BlocksParser.js"
-import ParserBlock from "../parser/ParserBlock.js"
+import DescriptorsRule from "./groups/DescriptorsRule.js"
 
 
 /**
  * Class FontfaceRule
  * @class FontfaceRule
  */
-class FontfaceRule extends BlocksParser(ParserBlock) {
+class FontfaceRule extends DescriptorsRule {
 
     /**
      * Initialize FontfaceRule

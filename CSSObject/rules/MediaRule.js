@@ -1,8 +1,7 @@
 import Rule from "./Rule.js"
 import ICSS from "../enums/ICSS.js"
 import IMedia from "../enums/IMedia.js"
-import ParserBlock from "../parser/ParserBlock.js"
-import BlocksParser from "../parser/BlocksParser.js"
+import ConditionalGroupRule from "./groups/ConditionalGroupRule.js"
 import QuerieRule from "./QuerieRule.js"
 
 
@@ -10,7 +9,7 @@ import QuerieRule from "./QuerieRule.js"
  * Class MediaRule
  * @class MediaRule
  */
-class MediaRule extends BlocksParser(ParserBlock) {
+class MediaRule extends ConditionalGroupRule {
 
     /**
      * Initialize MediaRule

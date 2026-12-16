@@ -1,10 +1,10 @@
 import ICSS from "../enums/ICSS.js"
 import ICSSStatments from "../enums/ICSSStatments.js"
+import KeyframeRule from "../rules/KeyframeRule.js"
 
 
 /** statment key (as written after `@`) -> statments list name (ex: `font-face` -> `fontfaces`) */
-const STATMENTS = Object.fromEntries(Object.entries(ICSSStatments)
-    .map(([name, { KEY }]) => [KEY, `${name.toLowerCase()}s`]))
+const STATMENTS = Object.fromEntries(Object.values(ICSSStatments).map(({ KEY, LIST }) => [KEY, LIST]))
 
 /** selectors that make a variable global */
 const GLOBAL_SCOPES = [':root', 'html', '*']
@@ -171,7 +171,7 @@ const ReferencesParser = (Base) => class extends Base {
      */
     __repeatedReferences(blocks) {
         // keyframe selectors (`from`, `50%`) belong to their animation only
-        const list = blocks.filter(({ statment }) => !(statment && statment.name && !statment.query))
+        const list = blocks.filter(({ statment }) => !(statment instanceof KeyframeRule))
         const selectorsOf = block => block.selectors.map(s => s.name.trim())
         const add = (array, block) => { if (!array.includes(block)) array.push(block) }
 

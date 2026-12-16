@@ -41,10 +41,10 @@ describe('ICSSStatments', () => {
         });
     });
 
-    it('parser only handles statments with a parser method', () => {
+    it('every statment has a list in the stylesheet', () => {
         const style = new Stylesheet('.a { color: red; }');
         expect(Object.keys(style.statments).sort())
-            .toEqual(['charsets', 'fontfaces', 'imports', 'keyframes', 'medias']);
+            .toEqual(Object.values(ICSSStatments).map(s => s.LIST).sort());
     });
 
     it('does not confuse statments with the same prefix', () => {

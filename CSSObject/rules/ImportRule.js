@@ -1,12 +1,13 @@
 import ICSS from "../enums/ICSS.js"
 import Rule from "./Rule.js"
+import StatmentRule from "./groups/StatmentRule.js"
 
 
 /**
  * Class ImportRule
  * @class ImportRule
  */
-class ImportRule {
+class ImportRule extends StatmentRule {
 
     /**
      * Initialize ImportRule
@@ -15,6 +16,7 @@ class ImportRule {
      * @returns {ImportRule}
      */
     constructor(url, where = null) {
+        super()
         this.import = { url, where }
 
         return this

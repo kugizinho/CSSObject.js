@@ -1,10 +1,53 @@
 import ICSS from "../enums/ICSS.js"
 import ICSSStatments from "../enums/ICSSStatments.js"
+import IStatmentType from "../enums/IStatmentType.js"
 import ImportRule from "../rules/ImportRule.js"
 import FontfaceRule from "../rules/FontfaceRule.js"
 import KeyframeRule from "../rules/KeyframeRule.js"
 import MediaRule from "../rules/MediaRule.js"
 import CharsetRule from "../rules/CharsetRule.js"
+import NamespaceRule from "../rules/NamespaceRule.js"
+import CustomMediaRule from "../rules/CustomMediaRule.js"
+import LayerRule from "../rules/LayerRule.js"
+import ScopeRule from "../rules/ScopeRule.js"
+import StartingStyleRule from "../rules/StartingStyleRule.js"
+import SupportsRule from "../rules/SupportsRule.js"
+import ContainerRule from "../rules/ContainerRule.js"
+import DocumentRule from "../rules/DocumentRule.js"
+import PropertyRule from "../rules/PropertyRule.js"
+import CounterStyleRule from "../rules/CounterStyleRule.js"
+import PageRule from "../rules/PageRule.js"
+import FontPaletteValuesRule from "../rules/FontPaletteValuesRule.js"
+import PositionTryRule from "../rules/PositionTryRule.js"
+import ViewTransitionRule from "../rules/ViewTransitionRule.js"
+import ColorProfileRule from "../rules/ColorProfileRule.js"
+import AtFunctionRule from "../rules/AtFunctionRule.js"
+import FontFeatureValuesRule from "../rules/FontFeatureValuesRule.js"
+
+
+/**
+ * rule class of each statment (by `ICSSStatments` name)
+ * statments not here are read by a parser method (ex: MEDIA -> `media()`)
+ */
+const STATMENT_RULES = {
+    NAMESPACE: NamespaceRule,
+    CUSTOM_MEDIA: CustomMediaRule,
+    LAYER: LayerRule,
+    SCOPE: ScopeRule,
+    STARTING_STYLE: StartingStyleRule,
+    SUPPORTS: SupportsRule,
+    CONTAINER: ContainerRule,
+    DOCUMENT: DocumentRule,
+    PROPERTY: PropertyRule,
+    COUNTER_STYLE: CounterStyleRule,
+    PAGE: PageRule,
+    FONT_PALETTE_VALUES: FontPaletteValuesRule,
+    POSITION_TRY: PositionTryRule,
+    VIEW_TRANSITION: ViewTransitionRule,
+    COLOR_PROFILE: ColorProfileRule,
+    FUNCTION: AtFunctionRule,
+    FONT_FEATURE_VALUES: FontFeatureValuesRule,
+}
 
 
 /**
@@ -31,8 +74,21 @@ const StatmentsParser = (Base) => class extends Base {
             const stat = depth == 0 && char == ICSS.AT && this.__statmentAt(css, i)
             if (!stat) { rest += char; i++; continue }
 
-            const [ key, { KEY, DELIMITER } ] = stat
+            const [ key, { KEY, LIST, FORMS } ] = stat
+            const DELIMITER = this.__statmentDelimiter(css, i, stat[1])
             const end = this.__statmentEnd(css, i, DELIMITER)
+
+            // statments with a rule class: `new Rule(prelude, body)`
+            if (STATMENT_RULES[key] && !this[key.toLowerCase()]) {
+                const open = css.indexOf(ICSS.BLOCK.BEGIN, i)
+                const isBlock = DELIMITER != ICSS.SEMICOLON && open >= 0 && open < end
+                const prelude = css.slice(i + 1 + KEY.length, isBlock ? open : end).trim()
+                const body = isBlock ? css.slice(open + 1, end - 1) : null
+                this.stats[LIST].push(new STATMENT_RULES[key](prelude, body))
+                i = end + (DELIMITER == ICSS.SEMICOLON ? 1 : 0)
+                continue
+            }
+
             let body = css.slice(i + 1 + KEY.length, end).trim()
 
             if (DELIMITER != ICSS.SEMICOLON) {
@@ -47,6 +103,17 @@ const StatmentsParser = (Base) => class extends Base {
 
         this.css = rest
         return this.css
+    }
+
+    /**
+     * delimiter of the statment at position (`@layer a;` or `@layer a { }`)
+     * @private
+     */
+    __statmentDelimiter(css, index, { DELIMITER, FORMS = [] }) {
+        if (!FORMS.includes(IStatmentType.STATMENT)) return DELIMITER
+        const open = css.indexOf(ICSS.BLOCK.BEGIN, index)
+        const semicolon = css.indexOf(ICSS.SEMICOLON, index)
+        return semicolon >= 0 && (open < 0 || semicolon < open) ? ICSS.SEMICOLON : DELIMITER
     }
 
     /**
@@ -148,16 +215,17 @@ const StatmentsParser = (Base) => class extends Base {
     set stats(value) {
         this.statments = value
         this.supportedStatments()
-            .map(([stat]) => this.statments[`${stat.toLowerCase()}s`] = [])
+            .map(([, stat]) => this.statments[stat.LIST] = [])
     }
 
     /**
-     * statments of `ICSSStatments` that have a parser method (ex: MEDIA -> `media()`)
+     * statments of `ICSSStatments` that the parser reads: with a rule class
+     * or a parser method (ex: MEDIA -> `media()`)
      * @returns {Array<[string, object]>}
      */
     supportedStatments() {
         return Object.entries(ICSSStatments)
-            .filter(([stat]) => typeof this[stat.toLowerCase()] == 'function')
+            .filter(([stat]) => STATMENT_RULES[stat] || typeof this[stat.toLowerCase()] == 'function')
     }
 
 }

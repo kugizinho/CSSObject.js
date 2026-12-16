@@ -3,6 +3,7 @@ import ReferencesParser from "./parser/ReferencesParser.js"
 import BlocksParser from "./parser/BlocksParser.js"
 import ParserBlock from "./parser/ParserBlock.js"
 import ICSS from "./enums/ICSS.js"
+import GroupRule from "./rules/groups/GroupRule.js"
 
 
 /**
@@ -53,6 +54,10 @@ class CSSParser extends ReferencesParser(StatmentsParser(BlocksParser(ParserBloc
         return css.trim()
     }
 }
+
+
+// groups read their body with the full parser (nested blocks and statments)
+GroupRule.Parser = CSSParser
 
 
 export default CSSParser

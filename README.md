@@ -118,32 +118,32 @@ the `options` object can also be passed in **CSSObject** constructor, and haven'
 See on table, what statments and others things this parser supports:
 
 #### CSS At-Rules
-All at-rules of [MDN](https://developer.mozilla.org/en-US/docs/Web/CSS/Reference/At-rules) are described in `ICSSStatments` (key, delimiter, type, descriptors and nested at-rules). The table shows which ones the parser reads:
+All at-rules of [MDN](https://developer.mozilla.org/en-US/docs/Web/CSS/Reference/At-rules) are described in `ICSSStatments` (key, delimiter, type, descriptors and nested at-rules). Each at-rule has a rule class that extends the base class of its type (`rules/groups`):
 
 | Statment            | Example                                                 | Type              | Supports |
 |---------------------|---------------------------------------------------------|-------------------|----------|
 | Charset             | `@charset <type>;`                                      | Statment          |    ✅   |
 | Import              | `@import <URL> <where?>;`                               | Statment          |    ✅   |
-| Namespace           | `@namespace <prefix?> <URL>;`                           | Statment          |    ❌   |
-| Layer               | `@layer <name>;` / `@layer <name> { <blocks> }`         | Group             |    ❌   |
+| Namespace           | `@namespace <prefix?> <URL>;`                           | Statment          |    ✅   |
+| Layer               | `@layer <name>;` / `@layer <name> { <blocks> }`         | Group             |    ✅   |
 | Media Query         | `@media <query> { <blocks> }`                           | Conditional group |    ✅   |
-| Supports            | `@supports <condition> { <blocks> }`                    | Conditional group |    ❌   |
-| Container           | `@container <name?> <condition> { <blocks> }`           | Conditional group |    ❌   |
-| Scope               | `@scope (<root>) to (<limit>) { <blocks> }`             | Group             |    ❌   |
-| Starting Style      | `@starting-style { <blocks> }`                          | Group             |    ❌   |
+| Supports            | `@supports <condition> { <blocks> }`                    | Conditional group |    ✅   |
+| Container           | `@container <name?> <condition> { <blocks> }`           | Conditional group |    ✅   |
+| Scope               | `@scope (<root>) to (<limit>) { <blocks> }`             | Group             |    ✅   |
+| Starting Style      | `@starting-style { <blocks> }`                          | Group             |    ✅   |
 | Keyframes           | `@keyframes <name> { <blocks> }`                        | Keyframes         |    ✅   |
 | Font Face           | `@font-face { <descriptors> }`                          | Descriptors       |    ✅   |
-| Font Feature Values | `@font-feature-values <family> { <at-rules> }`          | Nested at-rules   |    ❌   |
-| Font Palette Values | `@font-palette-values <name> { <descriptors> }`         | Descriptors       |    ❌   |
-| Counter Style       | `@counter-style <name> { <descriptors> }`               | Descriptors       |    ❌   |
-| Page                | `@page <selector?> { <descriptors> }`                   | Descriptors       |    ❌   |
-| Property            | `@property <name> { <descriptors> }`                    | Descriptors       |    ❌   |
-| Position Try        | `@position-try <name> { <declarations> }`               | Descriptors       |    ❌   |
-| View Transition     | `@view-transition { <descriptors> }`                    | Descriptors       |    ❌   |
-| Color Profile       | `@color-profile <name> { <descriptors> }`               | Descriptors       |    ❌   |
-| Custom Media        | `@custom-media <name> <query>;`                         | Statment          |    ❌   |
-| Function            | `@function <name>(<params>) { <declarations> }`         | Descriptors       |    ❌   |
-| Document            | `@document <url> { <blocks> }` _(deprecated)_           | Conditional group |    ❌   |
+| Font Feature Values | `@font-feature-values <family> { <at-rules> }`          | Nested at-rules   |    ✅   |
+| Font Palette Values | `@font-palette-values <name> { <descriptors> }`         | Descriptors       |    ✅   |
+| Counter Style       | `@counter-style <name> { <descriptors> }`               | Descriptors       |    ✅   |
+| Page                | `@page <selector?> { <descriptors> }`                   | Descriptors       |    ✅   |
+| Property            | `@property <name> { <descriptors> }`                    | Descriptors       |    ✅   |
+| Position Try        | `@position-try <name> { <declarations> }`               | Descriptors       |    ✅   |
+| View Transition     | `@view-transition { <descriptors> }`                    | Descriptors       |    ✅   |
+| Color Profile       | `@color-profile <name> { <descriptors> }`               | Descriptors       |    ✅   |
+| Custom Media        | `@custom-media <name> <query>;`                         | Statment          |    ✅   |
+| Function            | `@function <name>(<params>) { <declarations> }`         | Descriptors       |    ✅   |
+| Document            | `@document <url> { <blocks> }` _(deprecated)_           | Conditional group |    ✅   |
 
 see about this statments and others [at-rules here](https://developer.mozilla.org/en-US/docs/Web/CSS/At-rule)
 
@@ -179,16 +179,38 @@ CSSObject:
     Selector.js
     Pseudo.js
   rules: # classes thats work of rules statments
+    groups: # base classes by statment type
+      StatmentRule.js # `@name ...;`
+      GroupRule.js # `@name { <blocks> }`
+      ConditionalGroupRule.js # `@name <condition> { <blocks> }`
+      DescriptorsRule.js # `@name { <descriptors> }`
+    AtFunctionRule.js
     BlockRule.js
     CharsetRule.js
+    ColorProfileRule.js
+    ContainerRule.js
+    CounterStyleRule.js
+    CustomMediaRule.js
+    DocumentRule.js
+    FontFeatureValuesRule.js
+    FontPaletteValuesRule.js
     FontfaceRule.js
     FunctionRule.js
     ImportRule.js
     KeyframeRule.js
+    LayerRule.js
     MediaRule.js
+    NamespaceRule.js
+    PageRule.js
+    PositionTryRule.js
+    PropertyRule.js
     QuerieRule.js
     Rule.js
+    ScopeRule.js
+    StartingStyleRule.js
+    SupportsRule.js
     VariableRule.js
+    ViewTransitionRule.js
   CSSObject.js
   CSSParser.js
 example.css # example css code
@@ -237,12 +259,29 @@ Stylesheet:
   blocks: BlockRule[]
   variables: VariableRule[]
   filename: string | null
-  statments: {
+  statments: { # one list for each at-rule (`LIST` in ICSSStatments)
     charsets: CharsetRule[],
     imports: ImportRule[],
-    fontfaces: FontfaceRule[],
-    keyframes: KeyframeRule[],
+    namespaces: NamespaceRule[],
+    layers: LayerRule[],
     medias: MediaRule[],
+    supports: SupportsRule[],
+    containers: ContainerRule[],
+    scopes: ScopeRule[],
+    startingstyles: StartingStyleRule[],
+    keyframes: KeyframeRule[],
+    fontfaces: FontfaceRule[],
+    fontfeaturevalues: FontFeatureValuesRule[],
+    fontpalettevalues: FontPaletteValuesRule[],
+    counterstyles: CounterStyleRule[],
+    pages: PageRule[],
+    properties: PropertyRule[],
+    positiontries: PositionTryRule[],
+    viewtransitions: ViewTransitionRule[],
+    colorprofiles: ColorProfileRule[],
+    custommedias: CustomMediaRule[],
+    functions: AtFunctionRule[],
+    documents: DocumentRule[],
   }
 ```
 
@@ -321,6 +360,27 @@ MediaRule:
   query: string
   queries: QuerieRule[]
   blocks: BlockRule[]
+```
+
+##### Group Rules (base classes)
+```yml
+StatmentRule: # @namespace, @custom-media, @charset, @import
+  prelude: string # (or the fields of the statment)
+
+GroupRule: # @layer, @scope, @starting-style
+  blocks: BlockRule[]
+  statments?: object # nested statments (ex: `@media` inside `@layer`)
+
+ConditionalGroupRule: # @media, @supports, @container, @document (extends GroupRule)
+  condition: string
+  conditions: Rule[] # features: `(min-width: 400px)` -> Rule
+  blocks: BlockRule[]
+
+DescriptorsRule: # @font-face, @property, @page, @counter-style...
+  rules: Rule[] # descriptors
+  name?: string
+  atrules?: { type: string, rules: Rule[] }[] # nested at-rules (ex: `@top-center` in `@page`)
+  descriptor(name): value
 ```
 
 ##### Querie Rule

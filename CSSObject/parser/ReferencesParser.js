@@ -151,6 +151,13 @@ const ReferencesParser = (Base) => class extends Base {
         const variables = this.variables || []
         variables.forEach(v => reference(v, { usages: [] }))
 
+        // index built once: '--name' -> declarations (in document order)
+        const byName = new Map()
+        variables.forEach(v => {
+            if (!byName.has(v.name)) byName.set(v.name, [])
+            byName.get(v.name).push(v)
+        })
+
         const rules = [
             ...blocks.flatMap(({ block }) => block.rules),
             ...this.__statmentsOf(true).flatMap(({ statment }) => rulesOf(statment) || []),
@@ -168,8 +175,7 @@ const ReferencesParser = (Base) => class extends Base {
                 return 4
             }
 
-            names.forEach(name => variables
-                .filter(v => v.name == name)
+            names.forEach(name => [...(byName.get(name) || [])]
                 .sort((a, b) => distance(a) - distance(b))
                 .forEach(v => {
                     rule.references.variables.push(v)
@@ -199,28 +205,43 @@ const ReferencesParser = (Base) => class extends Base {
         // keyframe selectors (`from`, `50%`) belong to their animation only
         const list = blocks.filter(({ statment }) => !(statment instanceof KeyframeRule))
         const selectorsOf = block => block.selectors.map(s => s.name.trim())
-        const add = (array, block) => { if (!array.includes(block)) array.push(block) }
+
+        // indexes built once (no block x block comparison):
+        //   bySelector: '.btn' -> blocks with `.btn`
+        //   byBase:     '.btn' -> blocks with a pseudo of `.btn` (`.btn:hover`, `.btn@click`)
+        const position = new Map(), bySelector = new Map(), byBase = new Map(), bases = new Map()
+        const baseOf = s => {
+            if (!bases.has(s)) bases.set(s, this.baseSelector(s))
+            return bases.get(s)
+        }
+        const push = (map, key, block) => {
+            if (!map.has(key)) map.set(key, [])
+            const items = map.get(key)
+            if (items[items.length - 1] != block) items.push(block)
+        }
+
+        list.forEach(({ block }, index) => {
+            position.set(block, index)
+            selectorsOf(block).forEach(s => {
+                push(bySelector, s, block)
+                if (baseOf(s) != s) push(byBase, baseOf(s), block)
+            })
+        })
+
+        // blocks of the lists, without duplicates and itself, in document order
+        const collect = (lists, self) => {
+            const found = new Set()
+            lists.forEach(items => (items || []).forEach(b => { if (b != self) found.add(b) }))
+            return [...found].sort((a, b) => position.get(a) - position.get(b))
+        }
 
         list.forEach(({ block }) => {
             const own = selectorsOf(block)
-            const bases = own.map(s => this.baseSelector(s))
+            const withPseudo = own.filter(s => baseOf(s) != s && baseOf(s) != ICSS.EMPTY)
 
-            list.forEach(({ block: other }) => {
-                if (other == block) return
-                const others = selectorsOf(other)
-
-                if (others.some(s => own.includes(s))) add(block.references.repeated, other)
-
-                own.forEach((s, i) => {
-                    if (bases[i] != s && bases[i] != ICSS.EMPTY && others.includes(bases[i]))
-                        add(block.references.base, other)
-                })
-
-                others.forEach(s => {
-                    const base = this.baseSelector(s)
-                    if (base != s && own.includes(base)) add(block.references.pseudos, other)
-                })
-            })
+            block.references.repeated = collect(own.map(s => bySelector.get(s)), block)
+            block.references.base = collect(withPseudo.map(s => bySelector.get(baseOf(s))), block)
+            block.references.pseudos = collect(own.map(s => byBase.get(s)), block)
         })
     }
 
@@ -238,7 +259,19 @@ const ReferencesParser = (Base) => class extends Base {
         comments.forEach(c => reference(c, { block: null, rule: null, statment: null }))
 
         const normalize = text => ICSS.NORMALIZE(text).trim()
-        const lineOf = index => cssText.slice(0, index).split(ICSS.BREAK_LINE).length
+        // line of a position: start of each line computed once + binary search
+        const lineStarts = [0]
+        for (let c = 0; c < cssText.length; c++)
+            if (cssText[c] == ICSS.BREAK_LINE) lineStarts.push(c + 1)
+        const lineOf = index => {
+            let low = 0, high = lineStarts.length - 1
+            while (low < high) {
+                const mid = (low + high + 1) >> 1
+                if (lineStarts[mid] <= index) low = mid
+                else high = mid - 1
+            }
+            return low + 1
+        }
 
         // parsed objects, consumed in document order
         const queuesOf = statments => Object.fromEntries(Object.keys(statments || {})

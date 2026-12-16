@@ -213,6 +213,12 @@ const BlocksParser = (Base) => class extends Base {
      */
     comment(cssText) {
         let comments = [], index = 0, quote = null
+        // line counted while reading (no recount from the start for each comment)
+        let line = 1, counted = 0
+        const lineAt = position => {
+            for (; counted < position; counted++) if (cssText[counted] == ICSS.BREAK_LINE) line++
+            return line
+        }
 
         while (index < cssText.length) {
             const char = cssText[index]
@@ -231,7 +237,7 @@ const BlocksParser = (Base) => class extends Base {
             if (end < 0) end = cssText.length
 
             let text = cssText.slice(index + 2, end).replace(/\r/g, ICSS.EMPTY)
-            let first = cssText.slice(0, index).split(ICSS.BREAK_LINE).length
+            let first = lineAt(index)
             let last = first + text.split(ICSS.BREAK_LINE).length - 1
             let line = first == last ? first : Array.from({ length: last - first + 1 }, (_, i) => first + i)
 

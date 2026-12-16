@@ -1,6 +1,23 @@
 # Changelog
 CSSObject.js: A parser CSS in javascript vanilla
 
+## [Unreleased] - 1.7.6 Performance
+
+### Fixed
+- references of repeated blocks and pseudos compared every block with all blocks;
+  now an index by selector is built once (same output)
+- line of rules and comments recounted the css from the start each time;
+  now the line starts are computed once
+- references of variables looked for each `var()` in all variables; now an index by name
+
+| css | 1.7.5 | 1.7.6 |
+|---|---|---|
+| bootstrap.css (274KB) | 2.3s | 0.35s |
+| bulma.css (746KB) | 7.9s | 0.66s |
+
+### Added
+- performance test (big css must be parsed in less than 4s)
+
 ## [Unreleased] - 1.7.5 Selectors & Nesting
 
 ### Changed (breaking)

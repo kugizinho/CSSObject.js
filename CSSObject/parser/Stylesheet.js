@@ -7,6 +7,7 @@ import { references, baseSelector } from "./References.js"
  * a parsed stylesheet:
  *   cssText, filename, comments, css, statements, blocks, variables
  * every item has a non-enumerable `references` (see `parser/References.js`)
+ * `warnings` (non-enumerable): invalid parts that were skipped, ex: `{ line: 3, message: 'empty selector', query: '' }`
  * @class Stylesheet
  */
 class Stylesheet {
@@ -41,6 +42,9 @@ class Stylesheet {
         this.statements = built.statements
         this.blocks = built.blocks
         this.variables = built.variables
+
+        // invalid parts that were skipped (not enumerable: keeps JSON output the same)
+        Object.defineProperty(this, 'warnings', { value: built.warnings, writable: true, configurable: true })
 
         if (this.options.references) references(this, built)
         return this

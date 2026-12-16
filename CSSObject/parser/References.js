@@ -1,5 +1,6 @@
 import ICSS from "../enums/ICSS.js"
 import KeyframeRule from "../rules/KeyframeRule.js"
+import RepeatGroup from "./RepeatGroup.js"
 
 
 /** selectors that make a variable global */
@@ -76,7 +77,7 @@ export const references = (sheet, built) => {
     blocks.forEach(({ block, statement, parent }) => {
         reference(block, {
             statement, parent, children: block.blocks || [],
-            comments: [], variables: [], repeated: [], base: [], pseudos: [],
+            comments: [], variables: [], repeated: [], base: [], pseudos: [], groups: [],
         })
         block.rules.forEach(rule => reference(rule, { block, statement, comments: [], variables: [] }))
     })
@@ -165,48 +166,55 @@ const variableReferences = (sheet, blocks, statements) => {
  * - `repeated` -> other blocks with the same selector
  * - `base` -> blocks of the selector without pseudo (`.btn:hover` -> `.btn`)
  * - `pseudos` -> blocks of the same selector with pseudo (`.btn` -> `.btn:hover`, `.btn@click`)
+ * - `groups` -> RepeatGroup of each selector of the block (shared by the blocks)
+ * the lists are read from the groups when accessed (memory O(n), not O(n²))
  */
 const repeatedReferences = (blocks) => {
     // keyframe selectors (`from`, `50%`) belong to their animation only
     const list = blocks.filter(({ statement }) => !(statement instanceof KeyframeRule))
     const selectorsOf = block => block.selectors.map(s => s.name.trim())
 
-    // indexes built once (no block x block comparison):
-    //   bySelector: '.btn' -> blocks with `.btn`
-    //   byBase:     '.btn' -> blocks with a pseudo of `.btn` (`.btn:hover`, `.btn@click`)
-    const position = new Map(), bySelector = new Map(), byBase = new Map(), bases = new Map()
+    const position = new Map(), groups = new Map(), bases = new Map()
     const baseOf = s => {
         if (!bases.has(s)) bases.set(s, baseSelector(s))
         return bases.get(s)
     }
-    const push = (map, key, block) => {
-        if (!map.has(key)) map.set(key, [])
-        const items = map.get(key)
-        if (items[items.length - 1] != block) items.push(block)
+    const groupOf = s => {
+        if (!groups.has(s)) groups.set(s, new RepeatGroup(s))
+        return groups.get(s)
     }
+    const add = (items, block) => { if (items[items.length - 1] != block) items.push(block) }
 
     list.forEach(({ block }, index) => {
         position.set(block, index)
         selectorsOf(block).forEach(s => {
-            push(bySelector, s, block)
-            if (baseOf(s) != s) push(byBase, baseOf(s), block)
+            add(groupOf(s).blocks, block)
+            if (baseOf(s) != s) add(groupOf(baseOf(s)).pseudos, block)
         })
     })
 
     // blocks of the lists, without duplicates and itself, in document order
     const collect = (lists, self) => {
+        if (lists.length == 1) return lists[0].filter(b => b != self)
         const found = new Set()
-        lists.forEach(items => (items || []).forEach(b => { if (b != self) found.add(b) }))
+        lists.forEach(items => items.forEach(b => { if (b != self) found.add(b) }))
         return [...found].sort((a, b) => position.get(a) - position.get(b))
     }
 
     list.forEach(({ block }) => {
-        const own = selectorsOf(block)
-        const withPseudo = own.filter(s => baseOf(s) != s && baseOf(s) != ICSS.EMPTY)
+        const own = selectorsOf(block).map(groupOf)
+        const base = own.map(g => g.selector)
+            .filter(s => baseOf(s) != s && baseOf(s) != ICSS.EMPTY)
+            .map(s => groupOf(baseOf(s)))
+        const references = block.references
 
-        block.references.repeated = collect(own.map(s => bySelector.get(s)), block)
-        block.references.base = collect(withPseudo.map(s => bySelector.get(baseOf(s))), block)
-        block.references.pseudos = collect(own.map(s => byBase.get(s)), block)
+        delete references.repeated, delete references.base, delete references.pseudos
+        Object.defineProperties(references, {
+            groups: { value: own, enumerable: true, writable: true, configurable: true },
+            repeated: { get: () => collect(own.map(g => g.blocks), block), enumerable: true, configurable: true },
+            base: { get: () => collect(base.map(g => g.blocks), block), enumerable: true, configurable: true },
+            pseudos: { get: () => collect(own.map(g => g.pseudos), block), enumerable: true, configurable: true },
+        })
     })
 }
 

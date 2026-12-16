@@ -32,11 +32,18 @@ CSSObject.js: A parser CSS in javascript vanilla
   custom media rules reference their `@custom-media` (`rule.references.customMedia`, `usages`)
 - `@media`: types other than `all`, `print` and `screen` (ex: `speech`, `tv`) have `deprecated: true`
 - comments inside nested at-rules (`.card { @media { /* x */ .t { } } }`) link to the resolved blocks
+- blocks without selector (`.a { { } }`, `.a { , .b { } }`, `{ }`) are skipped, like the browser,
+  with a warning in `Stylesheet.warnings` (`{ line, message, query }`, not in the JSON output)
+- `RepeatGroup`: one instance for each selector, shared by the blocks (`references.groups`);
+  `repeated`, `base` and `pseudos` are read from the groups when accessed
 
 ### Fixed
 - `parse()` twice threw an error (methods were replaced by properties with the same name)
 - `@font-face` without `font-family` threw an error (now `name: null`)
 - `static(null)` threw an error
+- blocks without selector threw an error (`Cannot read properties of undefined (reading 'combiner')`)
+- many blocks with the same selector used memory O(n²) in `references.repeated`
+  (10 000 `.x` blocks: 14.7 s / 852 MB -> 0.24 s / 45 MB; 50 000 ran out of memory -> 0.75 s)
 - `@media speech`, `(hover)` and `(--narrow)` gave empty queries
 - `@supports` inside `@media` was read as a block
 - external file names with query string or hash (`style.css?v=2`) didn't match `only_files`,

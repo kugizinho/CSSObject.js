@@ -203,6 +203,7 @@ CSSObject:
     Builder.js # tree -> objects (blocks, statements, variables, comments)
     Statements.js # rule class of each at-rule
     References.js # links between the objects (`references`)
+    RepeatGroup.js # blocks with the same selector
     CommentBlock.js
     Stylesheet.js
   queries: # classes thats work of queries part
@@ -294,6 +295,7 @@ Stylesheet:
   variables: VariableRule[]
   filename: string | null
   parse(cssText, filename?) # parse again (replaces the content)
+  warnings: { line, message, query }[] # skipped parts, ex: block without selector (not in JSON)
   statements: { # one list for each at-rule (`LIST` in ICSSStatements)
     charsets: CharsetRule[],
     imports: ImportRule[],
@@ -505,9 +507,15 @@ BlockRule.references:
   children: BlockRule[] # css nesting
   comments: CommentBlock[]
   variables: VariableRule[] # variables used by the block rules
+  groups: RepeatGroup[] # one for each selector, shared by the blocks with it
   repeated: BlockRule[] # other blocks with the same selector
   base: BlockRule[] # blocks of the selector without pseudo (`.btn:hover` -> `.btn`)
   pseudos: BlockRule[] # blocks of the same selector with pseudo (`.btn` -> `.btn:hover`, `.btn@click`)
+
+RepeatGroup: # one instance for each selector (no copy of the lists in each block)
+  selector: string
+  blocks: BlockRule[] # blocks with the selector
+  pseudos: BlockRule[] # blocks of the selector with pseudo
 
 Rule.references:
   block: BlockRule | null

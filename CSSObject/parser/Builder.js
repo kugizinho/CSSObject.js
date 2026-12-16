@@ -24,7 +24,7 @@ const GROUPS = [IStatementType.GROUP, IStatementType.CONDITIONAL_GROUP]
  * `nodes` keeps the object built for each node (used by the references)
  *
  * @param {string} cssText
- * @returns {{comments, css, statements, blocks, variables, tree, nodes, unknown}}
+ * @returns {{comments, css, statements, blocks, variables, warnings, tree, nodes, unknown}}
  */
 export const build = (cssText) => {
     const text = cssText || ICSS.EMPTY
@@ -32,7 +32,21 @@ export const build = (cssText) => {
     const nodes = new Map()     // node -> Rule | BlockRule | statement
     const unknown = new Set()   // at-rules not in `ICSSStatements` (read as blocks)
 
-    const isComment = node => node.type == 'comment'
+    const warnings = []         // invalid parts that were skipped (`{ line, message, query }`)
+
+    /**
+     * rule node with a valid selector? `.a { { } }` (empty) and `.a { , .b { } }`
+     * (empty item in the list) are skipped, like the browser, with a warning
+     */
+    const valid = (node) => {
+        const query = normalize(node.prelude).trim()
+        const parts = splitSafe(query, ICSS.COMMA)
+        if (parts.every(part => /[^\s>+~|]/.test(part))) return true
+
+        warnings.push({ line: node.line, message: parts.length > 1 ? 'empty item in selector list' : 'empty selector', query })
+        return false
+    }
+    const isRule = node => node.type == 'rule' && valid(node)
     const isDeclaration = node => node.type == 'declaration'
 
     /**
@@ -79,7 +93,7 @@ export const build = (cssText) => {
         nodes.set(node, item)
         if (parents) item.nested = true
 
-        const children = (node.children || []).filter(n => n.type == 'rule' || (n.type == 'atrule' && n.children))
+        const children = (node.children || []).filter(n => isRule(n) || (n.type == 'atrule' && n.children))
         if (children.length == 0) return item
 
         const blocks = children.filter(n => n.type == 'rule').map(n => block(n, own))
@@ -133,6 +147,7 @@ export const build = (cssText) => {
 
         children.forEach(n => {
             if (n.type == 'rule') {
+                if (!valid(n)) return
                 if (!parents) return blocks.push(block(n))
                 const query = parents.flatMap(p => splitSafe(normalize(n.prelude).trim(), ICSS.COMMA)
                     .map(child => Selector.nest(p, child).name)).join(', ')
@@ -162,7 +177,7 @@ export const build = (cssText) => {
     const content = (node, type, parents = null) => {
         if (GROUPS.includes(type)) return group(node.children, parents)
         if (type == IStatementType.KEYFRAMES)
-            return { blocks: (node.children || []).filter(n => n.type == 'rule').map(n => block(n)) }
+            return { blocks: (node.children || []).filter(isRule).map(n => block(n)) }
         if (type == IStatementType.DESCRIPTORS || type == IStatementType.NESTED_AT_RULES) return {
             rules: rules(node.children),
             atrules: (node.children || []).filter(n => n.type == 'atrule' && n.children).map(descriptors),
@@ -192,7 +207,7 @@ export const build = (cssText) => {
     // stylesheet
     const statements = emptyStatements(), blocks = []
     tree.nodes.forEach(node => {
-        if (node.type == 'rule') return blocks.push(block(node))
+        if (node.type == 'rule') return valid(node) && blocks.push(block(node))
         if (node.type != 'atrule') return
 
         const found = statement(node)
@@ -206,6 +221,7 @@ export const build = (cssText) => {
         statements,
         blocks,
         variables: variables(blocks, statements),
+        warnings: warnings.sort((a, b) => a.line - b.line),
         tree, nodes, unknown,
     }
 }

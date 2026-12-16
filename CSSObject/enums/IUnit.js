@@ -1,96 +1,103 @@
 /**
  * @enum IUnit
- * CSS Units of value
+ * CSS units (key: name, value: unit)
+ * @see https://developer.mozilla.org/en-US/docs/Web/CSS/Reference/Values/length
  */
 const IUnit = {
 
-    /**
-     * Others type of value
-     */
+    /** value without unit */
     NO_UNIT: 'NO_UNIT',
 
     // Absolute Lengths
-    
-    /** Centimeters Unit */
     CENTIMETERS: 'cm',
-    
-    /** Millimetters Unit */
     MILLIMETERS: 'mm',
-    
-    /** Inches Unit (1in = 96px = 2.54cm) */
-    INCHES: 'in', // 
-    
-    /** Pixels Unit (1px = 1/96th of 1in) */
+    QUARTER_MILLIMETERS: 'Q',
+    INCHES: 'in',
     PIXELS: 'px',
-    
-    /** Points Unit (1pt = 1/72 of 1in) */
-    
-    /** Picas Unit (1pc = 12 pt) */
     PICAS: 'pc',
+    POINTS: 'pt',
 
-    // Relative Lengths
-
-    /**
-     * Em Unit
-     * Relative to the font-size of the element
-     * (2em means 2 times the size of the current font)
-     */
+    // Font-relative Lengths (local)
     EM: 'em',
-    
-    /**
-     * Rem Unit
-     * Relative to font-size of the root element
-     */
-    REM: 'rem',
-    
-    /**
-     * Ex Unit 
-     * relative to the x-height of the current font (rarely used)
-     */
     EX: 'ex',
-    
-    /**
-     * Ch Unit
-     * Relative to the width of the "0" (zero)
-     */
     CH: 'ch',
-    
-    /** Viewport Width Unit */
+    CAP: 'cap',
+    IC: 'ic',
+    LINE_HEIGHT: 'lh',
+
+    // Font-relative Lengths (root)
+    REM: 'rem',
+    REX: 'rex',
+    RCH: 'rch',
+    RCAP: 'rcap',
+    RIC: 'ric',
+    ROOT_LINE_HEIGHT: 'rlh',
+
+    // Viewport Lengths
     VIEWPORT_WIDTH: 'vw',
-    
-    /** 
-     * Viewport Height Unit
-     * (2 times the size of the current font)
-     */
     VIEWPORT_HEIGHT: 'vh',
-    
-    /**
-     * Viewport smaller dimension Unit
-     * Relative to 1% of viewport's smaller dimension
-     */
     VMIN: 'vmin',
-    
-    /**
-     * Viewport larger dimension Unit
-     * Relative to 1% of viewport's* larger dimension
-     */
     VMAX: 'vmax',
-    
-    /**
-     * Percentage Unit
-     * Relative to the parent element
-     */
+    VIEWPORT_BLOCK: 'vb',
+    VIEWPORT_INLINE: 'vi',
+
+    // Small Viewport Lengths
+    SMALL_VIEWPORT_WIDTH: 'svw',
+    SMALL_VIEWPORT_HEIGHT: 'svh',
+    SVMIN: 'svmin',
+    SVMAX: 'svmax',
+    SMALL_VIEWPORT_BLOCK: 'svb',
+    SMALL_VIEWPORT_INLINE: 'svi',
+
+    // Large Viewport Lengths
+    LARGE_VIEWPORT_WIDTH: 'lvw',
+    LARGE_VIEWPORT_HEIGHT: 'lvh',
+    LVMIN: 'lvmin',
+    LVMAX: 'lvmax',
+    LARGE_VIEWPORT_BLOCK: 'lvb',
+    LARGE_VIEWPORT_INLINE: 'lvi',
+
+    // Dynamic Viewport Lengths
+    DYNAMIC_VIEWPORT_WIDTH: 'dvw',
+    DYNAMIC_VIEWPORT_HEIGHT: 'dvh',
+    DVMIN: 'dvmin',
+    DVMAX: 'dvmax',
+    DYNAMIC_VIEWPORT_BLOCK: 'dvb',
+    DYNAMIC_VIEWPORT_INLINE: 'dvi',
+
+    // Container Query Lengths
+    CONTAINER_WIDTH: 'cqw',
+    CONTAINER_HEIGHT: 'cqh',
+    CONTAINER_INLINE: 'cqi',
+    CONTAINER_BLOCK: 'cqb',
+    CQMIN: 'cqmin',
+    CQMAX: 'cqmax',
+
+    // Percentage
     PERCENTAGE: '%',
 
-    /**
-     * Milliseconds Unit Time
-    */
-    MILLISECONDS: 'ms',
+    // Angles
+    DEGREES: 'deg',
+    GRADIANS: 'grad',
+    RADIANS: 'rad',
+    TURNS: 'turn',
 
-    /**
-     * Seconds Unit Time
-    */
+    // Time
+    MILLISECONDS: 'ms',
     SECONDS: 's',
+
+    // Frequency
+    HERTZ: 'Hz',
+    KILOHERTZ: 'kHz',
+
+    // Resolution
+    DOTS_PER_INCH: 'dpi',
+    DOTS_PER_CENTIMETER: 'dpcm',
+    DOTS_PER_PIXEL: 'dppx',
+    X: 'x',
+
+    // Flex
+    FRACTION: 'fr',
 
 }
 

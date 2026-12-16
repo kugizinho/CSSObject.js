@@ -1,65 +1,201 @@
 import ICSS from "./ICSS.js"
+import IStatmentType from "./IStatmentType.js"
 
 
 /**
  * @enum ICSSStatments
- * CSS Staments Names
+ * CSS at-rules (statments)
+ *
+ * - KEY: name after `@`
+ * - DELIMITER: end of the statment
+ * - TYPE: what the statment contains (IStatmentType)
+ * - FORMS: other types the statment accepts (ex: `@layer a;` and `@layer a { }`)
+ * - DESCRIPTORS: descriptors accepted inside the block
+ * - NESTED: at-rules accepted inside the block
+ * - DEPRECATED: deprecated at-rule
+ *
+ * the parser handles the statments that have a parser method
+ * with the same name (ex: MEDIA -> `media()`), see `StatmentsParser`
+ *
+ * @see https://developer.mozilla.org/en-US/docs/Web/CSS/Reference/At-rules
  */
 const ICSSStatments = {
 
-    /** Charset CSS Statment */
+    /** @charset "UTF-8"; */
     CHARSET: {
-        
-        /** Charset Key */
-        KEY:'charset',
-
-        /** Charset Block Delimiter */
+        KEY: 'charset',
         DELIMITER: ICSS.SEMICOLON,
-
+        TYPE: IStatmentType.STATMENT,
     },
 
-    /** Import CSS Statment */
+    /** @import url("a.css") layer(x) supports(...) screen; */
     IMPORT: {
-        
-        /** Import Key */
-        KEY:'import',
-
-        /** Import Block Delimiter */
+        KEY: 'import',
         DELIMITER: ICSS.SEMICOLON,
-
+        TYPE: IStatmentType.STATMENT,
     },
-    
-    /** Media Query CSS Statment */
+
+    /** @namespace svg url(http://www.w3.org/2000/svg); */
+    NAMESPACE: {
+        KEY: 'namespace',
+        DELIMITER: ICSS.SEMICOLON,
+        TYPE: IStatmentType.STATMENT,
+    },
+
+    /** @layer base, theme;  |  @layer base { ... } */
+    LAYER: {
+        KEY: 'layer',
+        DELIMITER: ICSS.BLOCK.DOUBLE_END,
+        TYPE: IStatmentType.GROUP,
+        FORMS: [IStatmentType.STATMENT],
+    },
+
+    /** @media screen and (min-width: 900px) { ... } */
     MEDIA: {
-        
-        /** Media Key */
-        KEY:'media',
-
-        /** Media Block Delimiter */
+        KEY: 'media',
         DELIMITER: ICSS.BLOCK.DOUBLE_END,
-
+        TYPE: IStatmentType.CONDITIONAL_GROUP,
     },
-    
-    /** Keyframe CSS Statment */
+
+    /** @supports (display: grid) { ... } */
+    SUPPORTS: {
+        KEY: 'supports',
+        DELIMITER: ICSS.BLOCK.DOUBLE_END,
+        TYPE: IStatmentType.CONDITIONAL_GROUP,
+    },
+
+    /** @container sidebar (min-width: 400px) { ... } */
+    CONTAINER: {
+        KEY: 'container',
+        DELIMITER: ICSS.BLOCK.DOUBLE_END,
+        TYPE: IStatmentType.CONDITIONAL_GROUP,
+    },
+
+    /** @scope (.card) to (.content) { ... } */
+    SCOPE: {
+        KEY: 'scope',
+        DELIMITER: ICSS.BLOCK.DOUBLE_END,
+        TYPE: IStatmentType.GROUP,
+    },
+
+    /** @starting-style { ... } */
+    STARTING_STYLE: {
+        KEY: 'starting-style',
+        DELIMITER: ICSS.BLOCK.DOUBLE_END,
+        TYPE: IStatmentType.GROUP,
+    },
+
+    /** @keyframes name { from { ... } to { ... } } */
     KEYFRAME: {
-        
-        /** Keyframe Key */
-        KEY:'keyframes',
-
-        /** Keyframe Block Delimiter */
+        KEY: 'keyframes',
         DELIMITER: ICSS.BLOCK.DOUBLE_END,
-
+        TYPE: IStatmentType.KEYFRAMES,
     },
-    
-    /** FontFace CSS Statment */
+
+    /** @font-face { font-family: x; src: url(x.woff2); } */
     FONTFACE: {
-        
-        /** FontFace Key */
-        KEY:'font-face',
-
-        /** Font Block Delimiter */
+        KEY: 'font-face',
         DELIMITER: ICSS.BLOCK.END,
+        TYPE: IStatmentType.DESCRIPTORS,
+        DESCRIPTORS: [
+            'ascent-override', 'descent-override', 'font-display', 'font-family',
+            'font-feature-settings', 'font-stretch', 'font-style', 'font-variation-settings',
+            'font-weight', 'line-gap-override', 'size-adjust', 'src', 'unicode-range',
+        ],
+    },
 
+    /** @font-feature-values Font One { @styleset { nice-style: 12; } } */
+    FONT_FEATURE_VALUES: {
+        KEY: 'font-feature-values',
+        DELIMITER: ICSS.BLOCK.DOUBLE_END,
+        TYPE: IStatmentType.NESTED_AT_RULES,
+        DESCRIPTORS: ['font-display'],
+        NESTED: ['swash', 'annotation', 'ornaments', 'stylistic', 'styleset', 'character-variant'],
+    },
+
+    /** @font-palette-values --name { font-family: x; base-palette: 1; } */
+    FONT_PALETTE_VALUES: {
+        KEY: 'font-palette-values',
+        DELIMITER: ICSS.BLOCK.END,
+        TYPE: IStatmentType.DESCRIPTORS,
+        DESCRIPTORS: ['base-palette', 'font-family', 'override-colors'],
+    },
+
+    /** @counter-style name { system: cyclic; symbols: "*"; } */
+    COUNTER_STYLE: {
+        KEY: 'counter-style',
+        DELIMITER: ICSS.BLOCK.END,
+        TYPE: IStatmentType.DESCRIPTORS,
+        DESCRIPTORS: [
+            'additive-symbols', 'fallback', 'negative', 'pad', 'prefix',
+            'range', 'speak-as', 'suffix', 'symbols', 'system',
+        ],
+    },
+
+    /** @page :first { margin: 1in; @top-center { content: "x"; } } */
+    PAGE: {
+        KEY: 'page',
+        DELIMITER: ICSS.BLOCK.END,
+        TYPE: IStatmentType.DESCRIPTORS,
+        DESCRIPTORS: ['page-orientation', 'size'],
+        NESTED: [
+            'top-left-corner', 'top-left', 'top-center', 'top-right', 'top-right-corner',
+            'bottom-left-corner', 'bottom-left', 'bottom-center', 'bottom-right', 'bottom-right-corner',
+            'left-top', 'left-middle', 'left-bottom', 'right-top', 'right-middle', 'right-bottom',
+        ],
+    },
+
+    /** @property --x { syntax: "<length>"; inherits: false; initial-value: 0px; } */
+    PROPERTY: {
+        KEY: 'property',
+        DELIMITER: ICSS.BLOCK.END,
+        TYPE: IStatmentType.DESCRIPTORS,
+        DESCRIPTORS: ['inherits', 'initial-value', 'syntax'],
+    },
+
+    /** @position-try --name { position-area: top; } */
+    POSITION_TRY: {
+        KEY: 'position-try',
+        DELIMITER: ICSS.BLOCK.END,
+        TYPE: IStatmentType.DESCRIPTORS,
+    },
+
+    /** @view-transition { navigation: auto; } */
+    VIEW_TRANSITION: {
+        KEY: 'view-transition',
+        DELIMITER: ICSS.BLOCK.END,
+        TYPE: IStatmentType.DESCRIPTORS,
+        DESCRIPTORS: ['navigation', 'types'],
+    },
+
+    /** @color-profile --name { src: url(x.icc); } */
+    COLOR_PROFILE: {
+        KEY: 'color-profile',
+        DELIMITER: ICSS.BLOCK.END,
+        TYPE: IStatmentType.DESCRIPTORS,
+        DESCRIPTORS: ['src', 'rendering-intent', 'components'],
+    },
+
+    /** @custom-media --narrow (max-width: 30em); */
+    CUSTOM_MEDIA: {
+        KEY: 'custom-media',
+        DELIMITER: ICSS.SEMICOLON,
+        TYPE: IStatmentType.STATMENT,
+    },
+
+    /** @function --name(--a) { result: ...; } */
+    FUNCTION: {
+        KEY: 'function',
+        DELIMITER: ICSS.BLOCK.END,
+        TYPE: IStatmentType.DESCRIPTORS,
+    },
+
+    /** @document url(...) { ... } (deprecated) */
+    DOCUMENT: {
+        KEY: 'document',
+        DELIMITER: ICSS.BLOCK.DOUBLE_END,
+        TYPE: IStatmentType.CONDITIONAL_GROUP,
+        DEPRECATED: true,
     },
 
 }

@@ -137,7 +137,7 @@ class Rule {
      * @param {string} value
      */
      unity(value) {
-        let u = value.replace(/[0-9]/g, ''),
+        let u = value.replace(/^[-+]?(\d*\.)?\d+(e[-+]?\d+)?/i, ''),
             unity = IUnit.NO_UNIT;
         Object.entries(IUnit).map(([name, unit]) => {
             if (unit == u) unity = name

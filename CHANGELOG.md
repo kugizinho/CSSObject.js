@@ -1,6 +1,21 @@
 # Changelog
 CSSObject.js: A parser CSS in javascript vanilla
 
+## [Unreleased] - 1.7.1 Interfaces
+
+### Added
+- `ICSSStatments` with every at-rule of MDN (type, descriptors, nested at-rules, forms)
+- `IStatmentType` enum (statment, group, conditional group, descriptors, keyframes, nested at-rules)
+- `IUnit`: font-relative (local/root), viewport (sv/lv/dv), container query, angle,
+  frequency, resolution and flex units
+- `IMedia`: operators, media features and deprecated types/features
+- `ICombiner`: column combiner (`||`), `ISelector`: nesting selector (`&`)
+- `supportedStatments()`: parser reads only the statments with a parser method
+
+### Fixed
+- Unit of decimal and negative values (`1.5em`, `-4px`, `.5s`)
+- Media type `braile` -> `braille`
+
 ## [Unreleased] - 1.7.0 References
 
 ### Added

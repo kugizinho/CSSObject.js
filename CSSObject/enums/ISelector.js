@@ -28,6 +28,9 @@
     /** Percentage Selector Type (Keyframe) */
     PercentageSelector: "%",
 
+    /** Nesting Selector (`&`, css nesting) */
+    NestingSelector: "&",
+
     /** From Keyframe Selector Type */
     FromKeyframeSelector: "from",
 

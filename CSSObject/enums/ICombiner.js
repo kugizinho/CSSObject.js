@@ -16,6 +16,9 @@ const ICombiner = {
     /** Combinator General Sibling Selector */
     GeneralSibling: "~",
 
+    /** Column Combiner (`col || td`, experimental) */
+    ColumnCombiner: "||",
+
 }
 
 

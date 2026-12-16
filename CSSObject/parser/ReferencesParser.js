@@ -1,14 +1,10 @@
 import ICSS from "../enums/ICSS.js"
+import ICSSStatments from "../enums/ICSSStatments.js"
 
 
-/** statment key (as written after `@`) -> statments list name */
-const STATMENTS = {
-    'charset': 'charsets',
-    'import': 'imports',
-    'font-face': 'fontfaces',
-    'keyframes': 'keyframes',
-    'media': 'medias',
-}
+/** statment key (as written after `@`) -> statments list name (ex: `font-face` -> `fontfaces`) */
+const STATMENTS = Object.fromEntries(Object.entries(ICSSStatments)
+    .map(([name, { KEY }]) => [KEY, `${name.toLowerCase()}s`]))
 
 /** selectors that make a variable global */
 const GLOBAL_SCOPES = [':root', 'html', '*']
@@ -78,6 +74,15 @@ const ReferencesParser = (Base) => class extends Base {
             (statment.blocks || []).forEach(block => blocks.push({ block, statment }))))
 
         return blocks
+    }
+
+    /**
+     * statment key of a prelude (`@media screen` -> `media`)
+     * @private
+     */
+    __statmentKey(prelude) {
+        const name = prelude.slice(1).split(/[\s({;]/).shift()
+        return name in STATMENTS ? name : null
     }
 
     /**
@@ -283,7 +288,7 @@ const ReferencesParser = (Base) => class extends Base {
                 const top = stack[stack.length - 1]
 
                 if (prelude.startsWith(ICSS.AT)) {
-                    const key = Object.keys(STATMENTS).find(k => prelude.startsWith(ICSS.AT + k))
+                    const key = this.__statmentKey(prelude)
                     const statment = key ? (queues[STATMENTS[key]] || []).shift() || null : null
                     const entry = { type: 'statment', target: statment, blocks: statment?.blocks ? [...statment.blocks] : null, rules: rulesOf(statment) ? [...rulesOf(statment)] : null }
                     stack.push(entry)
@@ -310,7 +315,7 @@ const ReferencesParser = (Base) => class extends Base {
                     // statment without block (`@import`, `@charset`)
                     const prelude = normalize(pending)
                     pending = ''
-                    const key = Object.keys(STATMENTS).find(k => prelude.startsWith(ICSS.AT + k))
+                    const key = this.__statmentKey(prelude)
                     if (key) flushWaiting(stack.length, { statment: (queues[STATMENTS[key]] || []).shift() || null })
                 }
             } else {

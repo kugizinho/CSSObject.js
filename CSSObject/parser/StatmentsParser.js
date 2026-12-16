@@ -54,7 +54,7 @@ const StatmentsParser = (Base) => class extends Base {
      * @private
      */
     __statmentAt(css, index) {
-        return Object.entries(ICSSStatments).find(([, stat]) =>
+        return this.supportedStatments().find(([, stat]) =>
             css.startsWith(stat.KEY, index + 1) &&
             !/[a-z0-9-]/i.test(css[index + 1 + stat.KEY.length] || ''))
     }
@@ -147,8 +147,17 @@ const StatmentsParser = (Base) => class extends Base {
      */
     set stats(value) {
         this.statments = value
-        Object.keys(ICSSStatments)
-            .map(stat => this.statments[`${stat.toLowerCase()}s`] = [])
+        this.supportedStatments()
+            .map(([stat]) => this.statments[`${stat.toLowerCase()}s`] = [])
+    }
+
+    /**
+     * statments of `ICSSStatments` that have a parser method (ex: MEDIA -> `media()`)
+     * @returns {Array<[string, object]>}
+     */
+    supportedStatments() {
+        return Object.entries(ICSSStatments)
+            .filter(([stat]) => typeof this[stat.toLowerCase()] == 'function')
     }
 
 }

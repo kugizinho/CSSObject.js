@@ -118,18 +118,32 @@ the `options` object can also be passed in **CSSObject** constructor, and haven'
 See on table, what statments and others things this parser supports:
 
 #### CSS At-Rules
-| Statment      | Example                                                 | Supports |
-|---------------|---------------------------------------------------------|----------|
-| Charset       | `@charset <type>`                                       |    ✅   |
-| Namespace     | `@namespace <prefix?> <URL>`                            |    ❌   |
-| Import        | `@import <URL> <where?>`                                |    ✅   |
-| Font Face     | `@font-face { <rules> }`                                |    ✅   |
-| Keyframes     | `@keyframes <name> { <blocks> }`                        |    ✅   |
-| Media Query   | `@media <query> { <blocks> }`                           |    ✅   |
-| Support       | `@supports <where> { <blocks> }`                        |    ❌   |
-| Font Feature  | `@font-feature-values <family-name> { <blocks> }`       |    ❌   |
-| Counter Style | `@counter-style <name> { <rules> }`                     |    ❌   |
-| Page          | `@page <where> { <rules> }`                             |    ❌   |
+All at-rules of [MDN](https://developer.mozilla.org/en-US/docs/Web/CSS/Reference/At-rules) are described in `ICSSStatments` (key, delimiter, type, descriptors and nested at-rules). The table shows which ones the parser reads:
+
+| Statment            | Example                                                 | Type              | Supports |
+|---------------------|---------------------------------------------------------|-------------------|----------|
+| Charset             | `@charset <type>;`                                      | Statment          |    ✅   |
+| Import              | `@import <URL> <where?>;`                               | Statment          |    ✅   |
+| Namespace           | `@namespace <prefix?> <URL>;`                           | Statment          |    ❌   |
+| Layer               | `@layer <name>;` / `@layer <name> { <blocks> }`         | Group             |    ❌   |
+| Media Query         | `@media <query> { <blocks> }`                           | Conditional group |    ✅   |
+| Supports            | `@supports <condition> { <blocks> }`                    | Conditional group |    ❌   |
+| Container           | `@container <name?> <condition> { <blocks> }`           | Conditional group |    ❌   |
+| Scope               | `@scope (<root>) to (<limit>) { <blocks> }`             | Group             |    ❌   |
+| Starting Style      | `@starting-style { <blocks> }`                          | Group             |    ❌   |
+| Keyframes           | `@keyframes <name> { <blocks> }`                        | Keyframes         |    ✅   |
+| Font Face           | `@font-face { <descriptors> }`                          | Descriptors       |    ✅   |
+| Font Feature Values | `@font-feature-values <family> { <at-rules> }`          | Nested at-rules   |    ❌   |
+| Font Palette Values | `@font-palette-values <name> { <descriptors> }`         | Descriptors       |    ❌   |
+| Counter Style       | `@counter-style <name> { <descriptors> }`               | Descriptors       |    ❌   |
+| Page                | `@page <selector?> { <descriptors> }`                   | Descriptors       |    ❌   |
+| Property            | `@property <name> { <descriptors> }`                    | Descriptors       |    ❌   |
+| Position Try        | `@position-try <name> { <declarations> }`               | Descriptors       |    ❌   |
+| View Transition     | `@view-transition { <descriptors> }`                    | Descriptors       |    ❌   |
+| Color Profile       | `@color-profile <name> { <descriptors> }`               | Descriptors       |    ❌   |
+| Custom Media        | `@custom-media <name> <query>;`                         | Statment          |    ❌   |
+| Function            | `@function <name>(<params>) { <declarations> }`         | Descriptors       |    ❌   |
+| Document            | `@document <url> { <blocks> }` _(deprecated)_           | Conditional group |    ❌   |
 
 see about this statments and others [at-rules here](https://developer.mozilla.org/en-US/docs/Web/CSS/At-rule)
 

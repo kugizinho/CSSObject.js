@@ -193,17 +193,22 @@ CSSObject:
     ICombiner.js
     ICSS.js
     ICSSStatements.js
+    IFunctionMapper.js # formats of function values (`rgb` -> r, g, b, alpha)
     IMedia.js
     ISelector.js
     IPseudo.js
     IStatementType.js
     IUnit.js
+    IValueMapper.js # formats of property values (`margin` -> top, right, bottom, left)
   parser: # files responsible for data processing
     Tokenizer.js # css text -> tree (rules, at-rules, declarations, comments, with positions)
     Builder.js # tree -> objects (blocks, statements, variables, comments)
     Statements.js # rule class of each at-rule
     References.js # links between the objects (`references`)
     RepeatGroup.js # blocks with the same selector
+    ValueParser.js # value text -> items with type (`10px auto` -> value, keyword)
+    PropertyMapper.js # items -> parts with names (`Rule.mapped`)
+    FunctionMapper.js # function items -> parts with names (`FunctionRule.values`)
     CommentBlock.js
     Stylesheet.js
   queries: # classes thats work of queries part
@@ -240,10 +245,12 @@ CSSObject:
     ScopeRule.js
     StartingStyleRule.js
     SupportsRule.js
+    ValueRule.js
     VariableRule.js
     ViewTransitionRule.js
   utils:
-    Text.js # splitSafe, normalize, brackets
+    Text.js # Text.splitSafe, Text.normalize, Text.brackets
+    Value.js # utilities for the items of a value (split, part, type tests)
   CSSObject.js
 example.css # example css code
 index.html
@@ -252,6 +259,8 @@ main.js # usage of `CSSObject.js`
 
 The objects are plain data classes, built with `(prelude, content)` by the `Builder`
 (ex: `new MediaRule('screen', { blocks, statements })`), the parser is not part of them.
+Every file is one class, with the same name, ending with `export default`;
+the tables are enums (`I...`) in `enums/`.
 
 ### CSSObject Structure
 See below, the objects and their properties that are returned
@@ -356,18 +365,46 @@ CommentBlock:
 ```yml
 Rule:
   property: string
-  value: string | string[] | FunctionRule
-  values: object[] | object[][] # ex.: "10px" => [{value: 10, unit: "PIXELS"}]
-                                # comma list: "0 1px, 2px" => [[{...}, {...}], [{...}]]
-  prop: string # alias to `property`
   isImportant: boolean
+  value: string # as written, without `!important`
+  values: (ValueRule | FunctionRule)[] # items with type
+  mapped?: object # parts with names, only for the properties in `IValueMapper`
+  prop: string # alias to `property`
 ```
+```js
+// margin: 10px auto
+{
+  property: 'margin',
+  isImportant: false,
+  value: '10px auto',
+  values: [
+    { type: 'value', value: 10, unit: 'px', unitType: 'PIXELS' },
+    { type: 'keyword', value: 'auto' }
+  ],
+  mapped: { top: {10px}, right: {auto}, bottom: {10px}, left: {auto} }
+}
+```
+`IValueMapper` formats: `BOX` (margin, padding, inset...), `CORNERS` (border-radius),
+`START_END` (margin-inline...), `ROW_COLUMN` (gap), `X_Y` (overflow), `ALIGN_JUSTIFY` (place-items...),
+`SLASH_START_END` (grid-row, grid-column), `SLASH_AREA` (grid-area), `SLASH_RATIO` (aspect-ratio)
+and `BY_TYPE` (font, border, outline, transition, animation, background, in any order).
+A shorthand with `var()` (`border: var(--b)`) has no `mapped`: the variable can be the whole value.
+
+##### Value Rule
+```yml
+ValueRule:
+  type: 'value' | 'keyword' | 'string' | 'operator'
+  value: number | string
+  unit?: string # only `value`: written unit (`px`, `%`, `` for numbers)
+  unitType?: string # only `value`: name in `IUnit` (`PIXELS`), `NO_UNIT` or `COLOR` (`#fff`)
+```
+`operator`: `,` `/` (always, even without spaces: `16px/1.5`), and `+` `-` `*` inside math functions.
 
 ##### Variable Rule
 ```yml
-VariableRule:
+VariableRule: # declaration `--name: value`
   name: string
-  value: string | string[] | FunctionRule
+  value: string
   scope: string
   statement?: string # list of the statement where it is declared (ex: `medias`)
 ```
@@ -375,8 +412,20 @@ VariableRule:
 ##### Function Rule
 ```yml
 FunctionRule:
-  name: string
-  value: string | string[] # may contains FunctionRule object
+  type: 'function' | 'variable' # `var(--a, red)` is a variable
+  name: string # function name, or variable name for `var()` (`--a`)
+  value: string # as written (`rgb(255 0 0 / 50%)`)
+  values: object # parts with names (see `IFunctionMapper`)
+```
+```js
+rgb(255 0 0 / 50%)    -> values: { r: {255}, g: {0}, b: {0}, alpha: {50%} }
+translate(10px)       -> values: { x: {10px}, y: {0} }        // css defaults
+var(--a, red)         -> values: { fallback: [{red}] }
+calc(100% - 10px)     -> values: { expression: [{100%}, {-}, {10px}] }
+url(a.png)            -> values: { url: 'a.png' }
+radial-gradient(circle at center, red, blue)
+                      -> values: { shape, size, position, stops: [{ color, position }] }
+unknown(1px)          -> values: { arguments: [{1px}] }
 ```
 
 ##### Charset Rule

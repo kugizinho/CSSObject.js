@@ -1,6 +1,6 @@
 import Rule from "./Rule.js"
 import StatementRule from "./groups/StatementRule.js"
-import { splitSafe } from "../utils/Text.js"
+import Text from "../utils/Text.js"
 
 
 /**
@@ -16,7 +16,7 @@ class ImportRule extends StatementRule {
      * @param {string} prelude
      */
     header(prelude) {
-        const [ url, ...tokens ] = splitSafe(prelude, ' ').filter(t => t.trim() != '')
+        const [ url, ...tokens ] = Text.splitSafe(prelude, ' ').filter(t => t.trim() != '')
         let layer = null, supports = null
 
         const rest = tokens.filter(token => {
@@ -45,8 +45,8 @@ class ImportRule extends StatementRule {
      * @returns {Array<string|Rule>}
      */
     __where(where) {
-        return splitSafe(where, ',')
-            .flatMap(query => splitSafe(query, /^\s+and\s+/))
+        return Text.splitSafe(where, ',')
+            .flatMap(query => Text.splitSafe(query, /^\s+and\s+/))
             .map(part => part.trim()).filter(part => part != '')
             .map(part => {
                 if (!part.startsWith('(') || !part.includes(':')) return part

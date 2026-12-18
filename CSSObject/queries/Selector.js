@@ -1,5 +1,5 @@
 import ICSS from "../enums/ICSS.js"
-import { splitSafe } from "../utils/Text.js"
+import Text from "../utils/Text.js"
 import ICombiner from "../enums/ICombiner.js"
 import ISelector from "../enums/ISelector.js"
 import Pseudo from "../queries/Pseudo.js"
@@ -223,7 +223,7 @@ import Pseudo from "../queries/Pseudo.js"
             return chain
         })
 
-        const name = splitSafe(text, '&').join(parent.name)
+        const name = Text.splitSafe(text, '&').join(parent.name)
         return new Selector(name, compounds)
     }
 }

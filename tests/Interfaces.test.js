@@ -3,9 +3,10 @@ import CSSObject from '../CSSObject/CSSObject';
 import Stylesheet from '../CSSObject/parser/Stylesheet';
 import ICSSStatements from '../CSSObject/enums/ICSSStatements';
 import IStatementType from '../CSSObject/enums/IStatementType';
-import { STATEMENT_RULES } from '../CSSObject/parser/Statements';
+import Statements from '../CSSObject/parser/Statements';
+const STATEMENT_RULES = Statements.RULES;
 
-const unitOf = value => new Rule('x', value).values.map(v => v.unit);
+const unitOf = value => new Rule('x', value).values.map(v => v.unitType);
 
 describe('IUnit', () => {
     it('detects units of decimal and negative values', () => {

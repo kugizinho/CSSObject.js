@@ -1,8 +1,8 @@
 /**
- * Tokenizer
- * reads the css text once and returns a tree, with the position of each item
+ * Class Tokenizer
+ * reads the css text once and keeps a tree, with the position of each item
  *
- *   tokenize('.a { color: red; &:hover { color: blue } } @media print { .b {} }')
+ *   new Tokenizer('.a { color: red; &:hover { color: blue } } @media print { .b {} }')
  *   {
  *     comments: [ { text, start, end, line } ],
  *     nodes: [
@@ -18,15 +18,29 @@
  * - quotes, escapes, brackets `( )` and `[ ]` are respected: `;` `{` `}` inside them are text
  * - an at-rule without block (`@import ...;`) has `children: null`
  * - comments between items are also in `children` (type `comment`, with its `index`)
+ * @class Tokenizer
  */
+class Tokenizer {
 
+    /**
+     * Initialize Tokenizer
+     * @param {string} css css text
+     */
+    constructor(css) {
+        this.text = css || ''
+        this.comments = []
+        this.position = 0
+        this.__lineStarts()
+        this.nodes = this.__list(false)
+    }
 
-/** line of each position: start of each line computed once + binary search */
-const lines = (text) => {
-    const starts = [0]
-    for (let i = 0; i < text.length; i++) if (text[i] == '\n') starts.push(i + 1)
-
-    return position => {
+    /**
+     * line of a position in the css text (binary search in the line starts)
+     * @param {number} position
+     * @returns {number}
+     */
+    lineOf(position) {
+        const starts = this.starts
         let low = 0, high = starts.length - 1
         while (low < high) {
             const mid = (low + high + 1) >> 1
@@ -35,116 +49,128 @@ const lines = (text) => {
         }
         return low + 1
     }
-}
 
+    /**
+     * start of each line, computed once
+     * @private
+     */
+    __lineStarts() {
+        this.starts = [0]
+        for (let i = 0; i < this.text.length; i++) if (this.text[i] == '\n') this.starts.push(i + 1)
+    }
 
-/**
- * tokenize a css text
- * @param {string} css
- * @returns {{comments: object[], nodes: object[]}}
- */
-export const tokenize = (css) => {
-    const text = css || ''
-    const lineOf = lines(text)
-    const comments = []
-    let i = 0
-
-    /** read a comment at position `i` (`/* ... *\/`), returns its node */
-    const comment = () => {
-        const start = i
-        const close = text.indexOf('*/', i + 2)
+    /**
+     * read a comment at the current position (`/* ... *\/`), returns its node
+     * @private
+     * @returns {object}
+     */
+    __comment() {
+        const text = this.text, start = this.position
+        const close = text.indexOf('*/', start + 2)
         const end = close < 0 ? text.length : close + 2
-        const node = { type: 'comment', index: comments.length, start, end, line: lineOf(start) }
-        comments.push({ text: text.slice(start + 2, close < 0 ? text.length : close), start, end, line: lineOf(start) })
-        i = end
+        const node = { type: 'comment', index: this.comments.length, start, end, line: this.lineOf(start) }
+        this.comments.push({ text: text.slice(start + 2, close < 0 ? text.length : close), start, end, line: this.lineOf(start) })
+        this.position = end
         return node
     }
 
-    /** skip a string at position `i` and return it */
-    const string = () => {
-        const quote = text[i], start = i
-        i++
-        while (i < text.length && text[i] != quote) i += text[i] == '\\' ? 2 : 1
-        i = Math.min(i + 1, text.length)
-        return text.slice(start, i)
+    /**
+     * skip a string at the current position and return it
+     * @private
+     * @returns {string}
+     */
+    __string() {
+        const text = this.text, quote = text[this.position], start = this.position
+        this.position++
+        while (this.position < text.length && text[this.position] != quote) this.position += text[this.position] == '\\' ? 2 : 1
+        this.position = Math.min(this.position + 1, text.length)
+        return text.slice(start, this.position)
     }
 
     /**
      * read text until a stop char at depth 0 (outside quotes and brackets)
      * comments inside are removed from the text (and kept in `comments`)
+     * @private
+     * @param {string[]} stops
+     * @returns {string}
      */
-    const until = (stops) => {
+    __until(stops) {
+        const text = this.text
         let value = '', depth = 0
-        while (i < text.length) {
-            const char = text[i]
-            if (text.startsWith('/*', i)) { comment(); continue }
-            if (char == '"' || char == "'") { value += string(); continue }
-            if (char == '\\') { value += char + (text[i + 1] || ''); i += 2; continue }
+        while (this.position < text.length) {
+            const char = text[this.position]
+            if (text.startsWith('/*', this.position)) { this.__comment(); continue }
+            if (char == '"' || char == "'") { value += this.__string(); continue }
+            if (char == '\\') { value += char + (text[this.position + 1] || ''); this.position += 2; continue }
             if (char == '(' || char == '[') depth++
             if ((char == ')' || char == ']') && depth > 0) depth--
             if (depth == 0 && stops.includes(char)) break
             value += char
-            i++
+            this.position++
         }
         return value
     }
 
-    /** read the items of a block (or of the stylesheet) until `}` */
-    const list = (inBlock) => {
+    /**
+     * read the items of a block (or of the stylesheet) until `}`
+     * @private
+     * @param {boolean} inBlock
+     * @returns {object[]}
+     */
+    __list(inBlock) {
+        const text = this.text
         const nodes = []
 
-        while (i < text.length) {
-            const char = text[i]
+        while (this.position < text.length) {
+            const char = text[this.position]
 
-            if (/\s/.test(char)) { i++; continue }
-            if (text.startsWith('/*', i)) { nodes.push(comment()); continue }
+            if (/\s/.test(char)) { this.position++; continue }
+            if (text.startsWith('/*', this.position)) { nodes.push(this.__comment()); continue }
             if (char == '}') {
-                if (inBlock) { i++; return nodes }
-                i++ // stray `}`
-                continue
+                this.position++
+                if (inBlock) return nodes
+                continue // stray `}`
             }
 
-            const start = i
+            const start = this.position
 
             // at-rule: `@name prelude;` or `@name prelude { ... }`
             if (char == '@') {
-                i++
-                const name = (text.slice(i).match(/^[\w-]*/) || [''])[0]
-                i += name.length
-                const prelude = until(['{', ';', '}'])
-                const stop = text[i]
-                const node = { type: 'atrule', name, prelude, start, end: i, line: lineOf(start), children: null }
-                if (stop == '{') { i++; node.children = list(true) }
-                else if (stop == ';') i++
-                node.end = i
+                this.position++
+                const name = (text.slice(this.position).match(/^[\w-]*/) || [''])[0]
+                this.position += name.length
+                const prelude = this.__until(['{', ';', '}'])
+                const stop = text[this.position]
+                const node = { type: 'atrule', name, prelude, start, end: this.position, line: this.lineOf(start), children: null }
+                if (stop == '{') { this.position++; node.children = this.__list(true) }
+                else if (stop == ';') this.position++
+                node.end = this.position
                 nodes.push(node)
                 continue
             }
 
             // rule (`prelude { ... }`) or declaration (`prop: value;`)
-            const value = until(['{', ';', '}'])
-            const stop = text[i]
+            const value = this.__until(['{', ';', '}'])
+            const stop = text[this.position]
             if (stop == '{') {
-                i++
-                const node = { type: 'rule', prelude: value, start, end: i, line: lineOf(start), children: null }
-                node.children = list(true)
-                node.end = i
+                this.position++
+                const node = { type: 'rule', prelude: value, start, end: this.position, line: this.lineOf(start), children: null }
+                node.children = this.__list(true)
+                node.end = this.position
                 nodes.push(node)
                 continue
             }
 
             // declaration ends at `;` (consumed) or before `}` / end of text
-            const end = i
-            if (stop == ';') i++
-            nodes.push({ type: 'declaration', text: value, start, end, line: lineOf(start) })
+            const end = this.position
+            if (stop == ';') this.position++
+            nodes.push({ type: 'declaration', text: value, start, end, line: this.lineOf(start) })
         }
 
         return nodes
     }
 
-    const nodes = list(false)
-    return { comments, nodes, lineOf }
 }
 
 
-export default tokenize
+export default Tokenizer

@@ -24,59 +24,68 @@ import AtFunctionRule from "../rules/AtFunctionRule.js"
 import DocumentRule from "../rules/DocumentRule.js"
 
 
-/**
- * rule class of each statement (by `ICSSStatements` name)
- * every class is built with `(prelude, content)`, see `parser/Builder.js`
- */
-export const STATEMENT_RULES = {
-    CHARSET: CharsetRule,
-    IMPORT: ImportRule,
-    NAMESPACE: NamespaceRule,
-    LAYER: LayerRule,
-    MEDIA: MediaRule,
-    SUPPORTS: SupportsRule,
-    CONTAINER: ContainerRule,
-    SCOPE: ScopeRule,
-    STARTING_STYLE: StartingStyleRule,
-    KEYFRAME: KeyframeRule,
-    FONTFACE: FontfaceRule,
-    FONT_FEATURE_VALUES: FontFeatureValuesRule,
-    FONT_PALETTE_VALUES: FontPaletteValuesRule,
-    COUNTER_STYLE: CounterStyleRule,
-    PAGE: PageRule,
-    PROPERTY: PropertyRule,
-    POSITION_TRY: PositionTryRule,
-    VIEW_TRANSITION: ViewTransitionRule,
-    COLOR_PROFILE: ColorProfileRule,
-    CUSTOM_MEDIA: CustomMediaRule,
-    FUNCTION: AtFunctionRule,
-    DOCUMENT: DocumentRule,
-}
 
 /** `KEY` (name after `@`) -> statement name (ex: `font-face` -> `FONTFACE`) */
 const BY_KEY = new Map(Object.entries(ICSSStatements).map(([name, { KEY }]) => [KEY, name]))
 
 
 /**
- * statement of an at-rule name (vendor prefix removed: `-webkit-keyframes` -> `keyframes`)
- * @param {string} name at-rule name, without `@`
- * @returns {{name: string, statement: object, Rule: class, vendor: string|null}|null}
+ * Class Statements
+ * rule class of each statement (by `ICSSStatements` name)
+ * every class is built with `(prelude, content)`, see `parser/Builder.js`
+ * @class Statements
  */
-export const statementOf = (name) => {
-    const vendor = ICSS.VENDORS.find(v => name.startsWith(v)) || null
-    const key = vendor ? name.slice(vendor.length) : name
-    if (!BY_KEY.has(key)) return null
+class Statements {
 
-    const statement = BY_KEY.get(key)
-    return { name: statement, statement: ICSSStatements[statement], Rule: STATEMENT_RULES[statement], vendor }
+    /** rule class of each statement */
+    static RULES = {
+        CHARSET: CharsetRule,
+        IMPORT: ImportRule,
+        NAMESPACE: NamespaceRule,
+        LAYER: LayerRule,
+        MEDIA: MediaRule,
+        SUPPORTS: SupportsRule,
+        CONTAINER: ContainerRule,
+        SCOPE: ScopeRule,
+        STARTING_STYLE: StartingStyleRule,
+        KEYFRAME: KeyframeRule,
+        FONTFACE: FontfaceRule,
+        FONT_FEATURE_VALUES: FontFeatureValuesRule,
+        FONT_PALETTE_VALUES: FontPaletteValuesRule,
+        COUNTER_STYLE: CounterStyleRule,
+        PAGE: PageRule,
+        PROPERTY: PropertyRule,
+        POSITION_TRY: PositionTryRule,
+        VIEW_TRANSITION: ViewTransitionRule,
+        COLOR_PROFILE: ColorProfileRule,
+        CUSTOM_MEDIA: CustomMediaRule,
+        FUNCTION: AtFunctionRule,
+        DOCUMENT: DocumentRule,
+    }
+
+    /**
+     * statement of an at-rule name (vendor prefix removed: `-webkit-keyframes` -> `keyframes`)
+     * @param {string} name at-rule name, without `@`
+     * @returns {{name: string, statement: object, Rule: class, vendor: string|null}|null}
+     */
+    static of(name) {
+        const vendor = ICSS.VENDORS.find(v => name.startsWith(v)) || null
+        const key = vendor ? name.slice(vendor.length) : name
+        if (!BY_KEY.has(key)) return null
+
+        const statement = BY_KEY.get(key)
+        return { name: statement, statement: ICSSStatements[statement], Rule: Statements.RULES[statement], vendor }
+    }
+
+    /**
+     * all statement lists, empty (`{ charsets: [], imports: [], ... }`)
+     * @returns {object}
+     */
+    static empty() {
+        return Object.fromEntries(Object.values(ICSSStatements).map(({ LIST }) => [LIST, []]))
+    }
+
 }
 
 
-/**
- * all statement lists, empty (`{ charsets: [], imports: [], ... }`)
- * @returns {object}
- */
-export const emptyStatements = () => Object.fromEntries(Object.values(ICSSStatements).map(({ LIST }) => [LIST, []]))
-
-
-export default { STATEMENT_RULES, statementOf, emptyStatements }
+export default Statements

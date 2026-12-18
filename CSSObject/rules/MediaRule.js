@@ -2,7 +2,7 @@ import Rule from "./Rule.js"
 import IMedia from "../enums/IMedia.js"
 import QueryRule from "./QueryRule.js"
 import ConditionalGroupRule from "./groups/ConditionalGroupRule.js"
-import { splitSafe } from "../utils/Text.js"
+import Text from "../utils/Text.js"
 
 
 /** media types that browsers still use (the others are deprecated) */
@@ -24,8 +24,8 @@ class MediaRule extends ConditionalGroupRule {
      */
     header(prelude) {
         this.query = prelude
-        this.queries = splitSafe(prelude, ',')
-            .flatMap(query => splitSafe(query, /^\s+or\s+/))
+        this.queries = Text.splitSafe(prelude, ',')
+            .flatMap(query => Text.splitSafe(query, /^\s+or\s+/))
             .map(query => this.__query(query))
     }
 
@@ -38,7 +38,7 @@ class MediaRule extends ConditionalGroupRule {
     __query(query) {
         const mediaQuery = { rules: [], types: [], only: false, not: false }
 
-        splitSafe(query, /^\s+and\s+/)
+        Text.splitSafe(query, /^\s+and\s+/)
             .map(part => part.trim()).filter(part => part != '')
             .forEach(part => {
                 IMedia.ONLY_OR_NOT.forEach(operator => {

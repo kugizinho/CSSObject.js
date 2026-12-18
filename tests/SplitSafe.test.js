@@ -1,4 +1,5 @@
-import { splitSafe, normalize } from '../CSSObject/utils/Text';
+import Text from '../CSSObject/utils/Text';
+const { splitSafe, normalize } = Text;
 import Rule from '../CSSObject/rules/Rule';
 import Selector from '../CSSObject/queries/Selector';
 import Stylesheet from '../CSSObject/parser/Stylesheet';
@@ -37,38 +38,46 @@ describe('Strings and urls', () => {
     });
 
     it('data URI and urls with query string are not changed', () => {
-        expect(rules('.a { background: url(data:image/png;base64,iVBOR=) }')[0][1][0].value).toBe('data:image/png;base64,iVBOR=');
-        expect(rules('.a { background: url("i.png?w=1&h=2") }')[0][1][0].value).toBe('"i.png?w=1&h=2"');
+        const url = css => new Stylesheet(css).blocks[0].rules[0].values[0].values.url;
+        expect(url('.a { background: url(data:image/png;base64,iVBOR=) }')).toBe('data:image/png;base64,iVBOR=');
+        expect(url('.a { background: url("i.png?w=1&h=2") }')).toBe('i.png?w=1&h=2');
         expect(rules('.a { content: "x=y" }')).toEqual([['content', '"x=y"']]);
-        expect(rules('.a { background: url(http://a.com/i.png) }')[0][1][0].value).toBe('http://a.com/i.png');
+        expect(url('.a { background: url(http://a.com/i.png) }')).toBe('http://a.com/i.png');
     });
 });
 
 describe('Rule values', () => {
-    it('comma lists have values of each item', () => {
+    const item = (type, value, unit, unitType) => unit === undefined ? { type, value } : { type, value, unit, unitType };
+
+    it('value is always the text, values are the items with type', () => {
         const rule = new Rule('box-shadow', '0 1px red, 0 2px blue');
-        expect(rule.value).toEqual(['0 1px red', '0 2px blue']);
+        expect(rule.value).toBe('0 1px red, 0 2px blue');
         expect(rule.values).toEqual([
-            [{ value: 0, unit: 'NO_UNIT' }, { value: 1, unit: 'PIXELS' }, { value: 'red', unit: 'NO_UNIT' }],
-            [{ value: 0, unit: 'NO_UNIT' }, { value: 2, unit: 'PIXELS' }, { value: 'blue', unit: 'NO_UNIT' }],
+            item('value', 0, '', 'NO_UNIT'), item('value', 1, 'px', 'PIXELS'), item('keyword', 'red'),
+            item('operator', ','),
+            item('value', 0, '', 'NO_UNIT'), item('value', 2, 'px', 'PIXELS'), item('keyword', 'blue'),
         ]);
     });
 
     it('strings with spaces are one value', () => {
-        expect(new Rule('font-family', '"Open Sans", Arial').value).toEqual(['"Open Sans"', 'Arial']);
-        expect(new Rule('grid-template-areas', '"a b" "c d"').values.map(v => v.value)).toEqual(['"a b"', '"c d"']);
+        expect(new Rule('font-family', '"Open Sans", Arial').values).toEqual([item('string', 'Open Sans'), item('operator', ','), item('keyword', 'Arial')]);
+        expect(new Rule('grid-template-areas', '"a b" "c d"').values.map(v => v.value)).toEqual(['a b', 'c d']);
     });
 
     it('functions (many, nested, url with spaces)', () => {
         const transform = new Rule('transform', 'translate(10px, 20px) rotate(45deg)');
-        expect(transform.value.map(f => [f.name, f.value])).toEqual([['translate', ['10px', '20px']], ['rotate', '45deg']]);
-        expect(transform.values.map(v => v.value)).toEqual(['translate', 'rotate']);
+        expect(transform.value).toBe('translate(10px, 20px) rotate(45deg)');
+        expect(transform.values.map(f => f.name)).toEqual(['translate', 'rotate']);
+        expect(transform.values[0].values).toEqual({ x: item('value', 10, 'px', 'PIXELS'), y: item('value', 20, 'px', 'PIXELS') });
+        expect(transform.values[1].values).toEqual({ value: item('value', 45, 'deg', 'DEGREES') });
 
         const fallback = new Rule('color', 'var(--a, var(--b, red))');
-        expect(fallback.value[0].value[1].name).toBe('var');
-        expect(fallback.value[0].value[1].value).toEqual(['--b', 'red']);
+        const [ a ] = fallback.values;
+        expect([a.type, a.name]).toEqual(['variable', '--a']);
+        expect(a.values.fallback[0].name).toBe('--b');
+        expect(a.values.fallback[0].values.fallback).toEqual([item('keyword', 'red')]);
 
-        expect(new Rule('background', 'url("a b.png") no-repeat').value[0].value).toBe('"a b.png"');
+        expect(new Rule('background', 'url("a b.png") no-repeat').values[0].values.url).toBe('a b.png');
     });
 
     it('!important only at the end', () => {
@@ -78,9 +87,15 @@ describe('Rule values', () => {
     });
 
     it('numbers and units', () => {
-        expect(new Rule('width', '10PX').values).toEqual([{ value: 10, unit: 'PIXELS' }]);
-        expect(new Rule('margin', '0px').values).toEqual([{ value: 0, unit: 'PIXELS' }]);
-        expect(new Rule('color', '#000').values).toEqual([{ value: '#000', unit: 'NO_UNIT' }]);
+        expect(new Rule('width', '10PX').values).toEqual([item('value', 10, 'PX', 'PIXELS')]);
+        expect(new Rule('margin-top', '0px').values).toEqual([item('value', 0, 'px', 'PIXELS')]);
+        expect(new Rule('color', '#000').values).toEqual([item('value', '#000', '', 'COLOR')]);
+    });
+
+    it('slash and operators are separated, even without spaces', () => {
+        expect(new Rule('aspect-ratio', '4/3').values).toEqual([item('value', 4, '', 'NO_UNIT'), item('operator', '/'), item('value', 3, '', 'NO_UNIT')]);
+        expect(new Rule('width', 'calc(100% - 2 * 10px)').values[0].values.expression.map(i => i.type))
+            .toEqual(['value', 'operator', 'value', 'operator', 'value']);
     });
 });
 

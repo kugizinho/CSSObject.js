@@ -1,5 +1,5 @@
-import { build } from "./Builder.js"
-import { references, baseSelector } from "./References.js"
+import Builder from "./Builder.js"
+import References from "./References.js"
 
 
 /**
@@ -33,7 +33,7 @@ class Stylesheet {
      * @returns {Stylesheet}
      */
     parse(cssText, filename = this.filename ?? null) {
-        const built = build(cssText)
+        const built = new Builder(cssText)
 
         this.cssText = cssText
         this.filename = filename
@@ -46,7 +46,7 @@ class Stylesheet {
         // invalid parts that were skipped (not enumerable: keeps JSON output the same)
         Object.defineProperty(this, 'warnings', { value: built.warnings, writable: true, configurable: true })
 
-        if (this.options.references) references(this, built)
+        if (this.options.references) new References(this, built)
         return this
     }
 
@@ -56,7 +56,7 @@ class Stylesheet {
      * @returns {string}
      */
     baseSelector(selector) {
-        return baseSelector(selector)
+        return References.baseSelector(selector)
     }
 
 }

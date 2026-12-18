@@ -46,8 +46,8 @@ export const localExpected =  {
                 {
                     property: 'color',
                     isImportant: false,
-                    values: [{ value: 'red', unit: 'NO_UNIT' }],
                     value: 'red',
+                    values: [{ type: 'keyword', value: 'red' }],
                 },
             ],
         },
@@ -69,8 +69,8 @@ export const localExpected =  {
                 {
                     property: 'background-color',
                     isImportant: false,
-                    values: [{ value: 'blue', unit: 'NO_UNIT' }],
                     value: 'blue',
+                    values: [{ type: 'keyword', value: 'blue' }],
                 },
             ],
         },
@@ -126,8 +126,8 @@ export const externalExpected =  {
                 {
                     property: 'color',
                     isImportant: false,
-                    values: [{ value: 'red', unit: 'NO_UNIT' }],
                     value: 'red',
+                    values: [{ type: 'keyword', value: 'red' }],
                 },
             ],
         },
@@ -149,8 +149,8 @@ export const externalExpected =  {
                 {
                     property: 'background-color',
                     isImportant: false,
-                    values: [{ value: 'blue', unit: 'NO_UNIT' }],
                     value: 'blue',
+                    values: [{ type: 'keyword', value: 'blue' }],
                 },
             ],
         },

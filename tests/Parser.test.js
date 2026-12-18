@@ -1,14 +1,16 @@
 import Stylesheet from '../CSSObject/parser/Stylesheet';
-import { tokenize } from '../CSSObject/parser/Tokenizer';
+import Tokenizer from '../CSSObject/parser/Tokenizer';
 import MediaRule from '../CSSObject/rules/MediaRule';
 import FontfaceRule from '../CSSObject/rules/FontfaceRule';
 import KeyframeRule from '../CSSObject/rules/KeyframeRule';
 
 describe('Tokenizer', () => {
-    const { nodes, comments, lineOf } = tokenize(`/* a */
+    const tokenizer = new Tokenizer(`/* a */
 .card { color: red; /* b */ &:hover { content: "};" } }
 @media screen { .x { y: z } }
 @import "a.css";`);
+    const { nodes, comments } = tokenizer;
+    const lineOf = position => tokenizer.lineOf(position);
 
     it('tree of rules, at-rules, declarations and comments with positions', () => {
         expect(nodes.map(n => n.type)).toEqual(['comment', 'rule', 'atrule', 'atrule']);
@@ -190,8 +192,12 @@ describe('Others', () => {
 
     it('functions inside functions', () => {
         const [ rule ] = new Stylesheet('a { width: max(10px, calc(100% - 2rem)) }').blocks[0].rules;
-        expect(rule.value[0].name).toBe('max');
-        expect(rule.value[0].value[1].name).toBe('calc');
-        expect(rule.value[0].value[1].value).toEqual(['100%', '-', '2rem']);
+        expect(rule.value).toBe('max(10px, calc(100% - 2rem))');
+        const [ max ] = rule.values;
+        expect(max.name).toBe('max');
+        const [ px, calc ] = max.values.candidates;
+        expect(px).toEqual({ type: 'value', value: 10, unit: 'px', unitType: 'PIXELS' });
+        expect(calc.name).toBe('calc');
+        expect(calc.values.expression.map(item => item.value)).toEqual([100, '-', 2]);
     });
 });

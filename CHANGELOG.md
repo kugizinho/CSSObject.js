@@ -1,6 +1,41 @@
 # Changelog
 CSSObject.js: A parser CSS in javascript vanilla
 
+## [Unreleased] - 1.7.10 Values
+
+### Changed (breaking)
+- `Rule.value` is always the text, as written (without `!important`);
+  before it could be a string, a list or `FunctionRule`
+- `Rule.values` are the items with type (`ValueRule` / `FunctionRule`):
+  `unit` is the written unit (`px`) and `unitType` the name in `IUnit` (`PIXELS`);
+  before `{ value, unit: 'PIXELS' }` and lists of lists for commas
+- `FunctionRule`: `type`, `name`, `value` (text) and `values` with the parts with names
+  (`rgb` -> r, g, b, alpha; `translate` -> x, y; ...); `var()` is `type: 'variable'`
+- `VariableRule.value` is always the text
+- `utils/Text.js` is the class `Text` (`Text.splitSafe`, `Text.normalize`, `Text.brackets`)
+- `parser/` files of 1.7.9 are classes again, like the rest of the project:
+  `new Tokenizer(css)`, `new Builder(css)`, `new References(sheet, builder)`,
+  `Statements.RULES`, `Statements.of(name)`, `Statements.empty()`
+
+### Added
+- `ValueParser`: reads a value char by char -> items with type
+  (`value`, `keyword`, `string`, `operator`, `function`, `variable`)
+- `Rule.mapped` and `PropertyMapper` (`enums/IValueMapper.js`): parts with names of shorthands,
+  by format (`BOX`, `CORNERS`, `START_END`, `ROW_COLUMN`, `X_Y`, `ALIGN_JUSTIFY`, `SLASH_START_END`,
+  `SLASH_AREA`, `SLASH_RATIO`) or by type in any order (`font`, `border`, `outline`, `transition`,
+  `animation`, `background`), with the css defaults (`grid-column: 3` -> end `auto`, `grid-area: a` -> `a` x4)
+- `FunctionMapper` (`enums/IFunctionMapper.js`): colors (new and old syntax), `color()`, transforms,
+  `clamp`, `minmax`, `repeat`, `cubic-bezier`, `steps`, `min`/`max`, `calc` (expression), gradients
+  (linear, radial with shape/size/position, conic), `drop-shadow`, `rotate3d`, `rect`, `format`, `local`
+- `ValueRule`, `utils/Value.js` (class `Value`)
+
+### Fixed
+- `/` without spaces (`16px/1.5`, `4/3`) was one value
+- `font: 16px/1.5 Arial, sans-serif` was cut at the comma (`values` had `undefined`)
+- numbers inside functions were text (`'10px'`), now `value` + `unit` + `unitType`
+- function names are case-insensitive (`RGBA(...)`)
+- variable references also inside function fallbacks (`rgb(var(--r, 0) 0 0)`)
+
 ## [Unreleased] - 1.7.9 Statement
 
 ### Changed (breaking)

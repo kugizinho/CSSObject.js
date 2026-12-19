@@ -7,6 +7,12 @@ const COLOR_FUNCTIONS = ['rgb', 'rgba', 'hsl', 'hsla', 'hwb', 'lab', 'lch', 'okl
 /** keywords of gradients that are not colors */
 const NOT_COLORS = ['to', 'at', 'from', 'in', 'circle', 'ellipse', 'closest-side', 'closest-corner', 'farthest-side', 'farthest-corner']
 
+/** how many values written -> which value goes to each part (css rule of 1 to 4 values) */
+const ORDER = {
+    4: { 1: [0, 0, 0, 0], 2: [0, 1, 0, 1], 3: [0, 1, 2, 1], 4: [0, 1, 2, 3] },
+    2: { 1: [0, 0], 2: [0, 1] },
+}
+
 /** angle units (`IUnit` names) */
 const ANGLES = ['DEGREES', 'TURNS', 'RADIANS', 'GRADIANS']
 
@@ -53,14 +59,27 @@ class Value {
     }
 
     /**
+     * spread 1 to 4 (or 1 to 2) values in the parts (css rule of `margin`, `border-radius`...)
+     *   [10px, 20px] in [top, right, bottom, left] -> { top: 10px, right: 20px, bottom: 10px, left: 20px }
+     * @param {object[]} items
+     * @param {string[]} parts 4 or 2 names
+     * @returns {object|null} null if the number of items is invalid
+     */
+    static spread(items, parts) {
+        const order = ORDER[parts.length]?.[items.length]
+        if (!order) return null
+        return Object.fromEntries(parts.map((part, index) => [ part, items[order[index]] ]))
+    }
+
+    /**
      * default number of css (when the part is not written)
      * @param {number} value
      * @param {string} unit
-     * @param {string} unitType
+     * @param {string} metric
      * @returns {ValueRule}
      */
-    static number(value, unit = '', unitType = 'NO_UNIT') {
-        return new ValueRule('value', value, unit, unitType)
+    static number(value, unit = '', metric = 'NO_UNIT') {
+        return new ValueRule('value', value, unit, metric)
     }
 
     /**
@@ -92,7 +111,7 @@ class Value {
 
     /** test: length (`10px`, `1rem`, `0`) */
     static isLength(item) {
-        return item.type == 'value' && item.unitType != 'COLOR' && (item.unit != '' || item.value === 0)
+        return item.type == 'value' && item.metric != 'COLOR' && (item.unit != '' || item.value === 0)
     }
 
     /** test: time (`1s`, `200ms`) */
@@ -102,17 +121,17 @@ class Value {
 
     /** test: number without unit (`1.5`) */
     static isNumber(item) {
-        return item.type == 'value' && item.unit == '' && item.unitType != 'COLOR'
+        return item.type == 'value' && item.unit == '' && item.metric != 'COLOR'
     }
 
     /** test: angle (`45deg`, `0.5turn`) */
     static isAngle(item) {
-        return item.type == 'value' && ANGLES.includes(item.unitType)
+        return item.type == 'value' && ANGLES.includes(item.metric)
     }
 
     /** test: color (hexadecimal, color function, variable or a word like `red`) */
     static isColor(item) {
-        return (item.type == 'value' && item.unitType == 'COLOR')
+        return (item.type == 'value' && item.metric == 'COLOR')
             || Value.isFunction(...COLOR_FUNCTIONS)(item)
             || item.type == 'variable'
             || (item.type == 'keyword' && !NOT_COLORS.includes(item.value))

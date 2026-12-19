@@ -154,3 +154,329 @@ pre::after, pre::before {
 .btn@click {
     box-shadow: 0 0 5px red;
 }
+
+
+/* ============================================================
+ * 1.7: more cases (everything above is the original example)
+ * ============================================================ */
+
+/* Variables: fallback, variable inside function, @media scope */
+:root {
+    --space: 8px;
+    --radius: 6px;
+    --shadow-color: rgb(0 0 0 / 20%);
+    --font-main: "Open Sans", Arial, sans-serif;
+}
+
+.card {
+    padding: var(--space, 10px);
+    border-radius: var(--radius);
+    font-family: var(--font-main);
+    color: var(--text-color, var(--theme-color, black));
+    box-shadow: 0 2px 4px var(--shadow-color);
+}
+
+/* Selectors: compounds, combinators, attributes, pseudos */
+div#app.card-main[data-theme="dark"] > div#card-modal {
+    display: block;
+}
+
+ul li:nth-child(2n + 1):not(.active) a[href^="https"]::after {
+    content: "↗";
+}
+
+.menu:is(.open, .hover) ~ .content,
+.menu:where(.fixed) + .content {
+    opacity: 1;
+}
+
+.form:has(input:invalid) .submit {
+    cursor: not-allowed;
+}
+
+/* Repeated selectors and pseudos (references: repeated, base, pseudos) */
+.link { color: blue; }
+.link { text-decoration: underline; }
+.link:hover { color: darkblue; }
+.link::before { content: "→ "; }
+
+/* CSS Nesting */
+.nav {
+    display: flex;
+    gap: 10px 20px;
+
+    & > .item {
+        padding: 5px;
+
+        &:hover {
+            background: #eee;
+        }
+    }
+
+    .dark & {
+        background: #111;
+    }
+
+    @media (max-width: 600px) {
+        flex-direction: column;
+
+        .item {
+            width: 100%;
+        }
+    }
+}
+
+/* Values: 1 to 4 values, corners, axis */
+.box {
+    margin: 10px;
+    padding: 10px 20px 30px;
+    inset: 0 auto auto 0;
+    border-width: 1px 2px 3px 4px;
+    border-radius: 10px 20px / 5px 15px;
+    margin-inline: 10px 20px;
+    overflow: hidden auto;
+    place-items: center start;
+}
+
+/* Values with slash */
+.grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+    grid-row: 1 / span 2;
+    grid-column: 3;
+    grid-area: header;
+    aspect-ratio: 16 / 9;
+}
+
+.grid > .item {
+    grid-area: 1 / 2 / 3 / 4;
+    aspect-ratio: auto 4/3;
+}
+
+/* Values by type (any order) */
+.text {
+    font: italic bold 16px/1.5 "Open Sans", Arial, sans-serif;
+    border: dashed thick rgb(0 0 0 / 50%);
+    outline: 2px solid var(--theme-color);
+    text-shadow: 1px 1px 2px black, 0 0 1em red;
+    box-shadow: inset 0 1px 2px 0 rgb(0 0 0 / 20%), 0 0 5px red;
+    transition: opacity .3s ease-in-out 1s, transform 200ms cubic-bezier(.4, 0, .2, 1);
+    animation: spin 2s linear infinite, fade 1s 0.5s ease reverse both;
+    background: #fff url("bg.png") no-repeat right 8px top 8px / 16px 16px;
+}
+
+.hero {
+    background:
+        linear-gradient(to right, red, blue 50%, #00f),
+        radial-gradient(ellipse closest-side at 20% 30%, rgb(255 255 255 / 80%), transparent),
+        conic-gradient(from 45deg at 50% 50%, red, yellow, green),
+        url(hero.jpg) center / cover fixed;
+}
+
+/* Functions: colors, transforms, math, timing */
+.functions {
+    color: rgb(255 0 0 / 50%);
+    background-color: rgba(255, 0, 0, 0.5);
+    border-color: hsl(120deg 100% 50% / .3);
+    outline-color: oklch(70% 0.1 200 / 80%);
+    caret-color: color(display-p3 1 0 0 / 0.5);
+    transform: translate(10px) scale(2) rotate(45deg) rotate3d(1, 1, 0, 45deg);
+    filter: blur(4px) drop-shadow(red 2px 2px);
+    width: calc((100% - 2 * var(--space)) / 3);
+    height: clamp(1rem, 2.5vw, 2rem);
+    max-width: min(100%, 600px);
+    animation-timing-function: steps(4, end);
+    content: attr(data-label);
+    clip: rect(0, 10px, 20px, 0);
+}
+
+/* More functions: shapes, matrix, color mix, images, easing, anchor, counter, math */
+.functions-more {
+    clip-path: polygon(evenodd, 50% 0%, 100% 100%, 0% 100%);
+    shape-outside: circle(50px at center);
+    offset-path: ellipse(40% 30% at 20% 50%);
+    transform: matrix(1, 0, 0, 1, 10, 20) matrix3d(1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 10, 20, 0, 1);
+    color: color-mix(in oklch longer hue, red 40%, blue);
+    background-color: light-dark(white, black);
+    background-image: image-set("a.png" 1x, "a-2x.png" 2x, "a.avif" type("image/avif"));
+    transition-timing-function: linear(0, 0.25 75%, 1);
+    top: anchor(--tooltip bottom, 10px);
+    width: anchor-size(--tooltip width);
+    padding-top: env(safe-area-inset-top, 20px);
+    grid-template-columns: fit-content(200px) 1fr;
+    rotate: calc(sin(45deg) * 10deg);
+    margin: calc(pow(2, 3) * 1px);
+}
+
+.clip-inset {
+    clip-path: inset(5% 10% 5% 10% round 10px 0);
+}
+
+ol.list li::before {
+    content: counters(item, ".", upper-roman) " ";
+}
+
+/* !important and strings */
+.important {
+    color: red !important;
+    content: "a; b { c }";
+    font-family: "Font: Name", serif;
+}
+
+/* At-rules */
+@namespace svg url(http://www.w3.org/2000/svg);
+
+@import url("theme.css") layer(base) supports(display: grid) screen;
+
+@layer reset, base, components;
+
+@layer components {
+    .button {
+        padding: 5px 10px;
+    }
+
+    @media (hover: hover) {
+        .button:hover {
+            opacity: .8;
+        }
+    }
+}
+
+@custom-media --narrow (max-width: 30em);
+
+@media (--narrow) {
+    .sidebar {
+        display: none;
+    }
+}
+
+@media (hover) and (400px <= width <= 700px) {
+    .range {
+        color: green;
+    }
+}
+
+@media speech {
+    .speak {
+        voice-family: male;
+    }
+}
+
+@media screen {
+    .media-group {
+        color: blue;
+    }
+
+    @supports (display: grid) {
+        .media-group {
+            display: grid;
+        }
+    }
+}
+
+@supports (display: grid) and (not (display: inline-grid)) {
+    .supports {
+        display: grid;
+    }
+}
+
+@container sidebar (min-width: 400px) {
+    .card {
+        display: grid;
+    }
+}
+
+@scope (.card) to (.content) {
+    img {
+        border: 1px solid black;
+    }
+}
+
+@starting-style {
+    .modal {
+        opacity: 0;
+    }
+}
+
+@-webkit-keyframes spin {
+    from { transform: rotate(0deg); }
+    to { transform: rotate(360deg); }
+}
+
+@keyframes fade {
+    0% { opacity: 0; }
+    100% { opacity: 1; }
+}
+
+@font-feature-values Font One {
+    @styleset {
+        nice-style: 12;
+    }
+}
+
+@font-palette-values --identifier {
+    font-family: Bixa;
+    base-palette: 1;
+}
+
+@counter-style thumbs {
+    system: cyclic;
+    symbols: "👍";
+    suffix: " ";
+}
+
+@page :first {
+    margin: 1in;
+
+    @top-center {
+        content: "Title";
+    }
+}
+
+@property --angle {
+    syntax: "<angle>";
+    inherits: false;
+    initial-value: 0deg;
+}
+
+@position-try --custom-bottom {
+    top: anchor(bottom);
+}
+
+@view-transition {
+    navigation: auto;
+}
+
+@color-profile --swop5c {
+    src: url("https://example.org/SWOP2006_Coated5v2.icc");
+}
+
+@function --double(--value) {
+    result: calc(var(--value) * 2);
+}
+
+@-moz-document url-prefix() {
+    .firefox-only {
+        color: orange;
+    }
+}
+
+/* unknown at-rule: read as a block */
+@-ms-viewport {
+    width: device-width;
+}
+
+/* PseudoEvent (2.0): more events */
+.btn@dblclick {
+    transform: scale(1.1);
+}
+
+.btn@keydown(Enter) {
+    outline: 2px solid red;
+}
+
+/* invalid: block without selector (skipped, with a warning) */
+.broken {
+    color: red;
+    { color: blue; }
+}

@@ -11,7 +11,10 @@ const UNIT_TYPES = Object.fromEntries(Object.entries(IUnit).map(([type, unit]) =
 const NUMBER = /^([+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?)([a-z%]*)$/i
 
 /** math functions (`-` and `+` with spaces around are operators) */
-const MATH_FUNCTIONS = ['calc', 'min', 'max', 'clamp', 'round', 'mod', 'rem', 'abs', 'sign']
+const MATH_FUNCTIONS = [
+    'calc', 'min', 'max', 'clamp', 'round', 'mod', 'rem', 'abs', 'sign',
+    'sin', 'cos', 'tan', 'asin', 'acos', 'atan', 'atan2', 'pow', 'sqrt', 'hypot', 'log', 'exp',
+]
 
 
 /**
@@ -19,7 +22,7 @@ const MATH_FUNCTIONS = ['calc', 'min', 'max', 'clamp', 'round', 'mod', 'rem', 'a
  * reads a css value and keeps its items, each one with a type
  *
  *   new ValueParser('10px auto').items
- *   [ ValueRule { type: 'value', value: 10, unit: 'px', unitType: 'PIXELS' },
+ *   [ ValueRule { type: 'value', value: 10, unit: 'px', metric: 'PIXELS' },
  *     ValueRule { type: 'keyword', value: 'auto' } ]
  *
  * types: value, keyword, string, operator (ValueRule), function, variable (FunctionRule)
@@ -118,8 +121,8 @@ class ValueParser {
         const number = text.match(NUMBER)
         if (number) {
             const unit = number[2]
-            const unitType = unit == '' ? IUnit.NO_UNIT : (UNIT_TYPES[unit.toLowerCase()] || 'UNKNOWN')
-            return new ValueRule('value', Number(number[1]), unit, unitType)
+            const metric = unit == '' ? IUnit.NO_UNIT : (UNIT_TYPES[unit.toLowerCase()] || 'UNKNOWN')
+            return new ValueRule('value', Number(number[1]), unit, metric)
         }
 
         if (/^#[0-9a-f]{3,8}$/i.test(text)) return new ValueRule('value', text, '', 'COLOR')
@@ -128,7 +131,7 @@ class ValueParser {
     }
 
     /**
-     * function: `var()` is a variable, `url()` keeps the address, the others go to `FunctionMapper`
+     * function: items inside + fields of `FunctionMapper`; `var()` is a variable (values: the fallback)
      * @private
      * @param {string} name
      * @param {string} inner text inside the parentheses
@@ -141,17 +144,17 @@ class ValueParser {
 
         if (lower == 'var') {
             const [ variable, ...fallback ] = ValueParser.splitOutsideParentheses(inner, ',')
-            const values = { fallback: fallback.length > 0 ? new ValueParser(fallback.join(',').trim()).items : null }
-            return new FunctionRule(variable.trim(), value, values, 'variable')
+            const values = fallback.length > 0 ? new ValueParser(fallback.join(',').trim()).items : []
+            return new FunctionRule(variable.trim(), value, values, null, 'variable')
         }
 
         if (lower == 'url') {
-            return new FunctionRule(name, value, { url: inner.trim().replace(/^['"]|['"]$/g, '') })
+            return new FunctionRule(name, value, [ new ValueRule('string', inner.trim().replace(/^['"]|['"]$/g, '')) ])
         }
 
         // parentheses without name inside math (`calc((1px + 2px) * 3)`) are also math
         const items = new ValueParser(inner, MATH_FUNCTIONS.includes(lower) || (name == '' && this.isMath)).items
-        return new FunctionRule(name, value, FunctionMapper.map(name, items))
+        return new FunctionRule(name, value, items, FunctionMapper.map(name, items))
     }
 
     /**

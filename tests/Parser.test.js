@@ -195,9 +195,9 @@ describe('Others', () => {
         expect(rule.value).toBe('max(10px, calc(100% - 2rem))');
         const [ max ] = rule.values;
         expect(max.name).toBe('max');
-        const [ px, calc ] = max.values.candidates;
-        expect(px).toEqual({ type: 'value', value: 10, unit: 'px', unitType: 'PIXELS' });
+        const [ px, calc ] = max.fields.candidates;
+        expect(px).toEqual({ type: 'value', value: 10, unit: 'px', metric: 'PIXELS' });
         expect(calc.name).toBe('calc');
-        expect(calc.values.expression.map(item => item.value)).toEqual([100, '-', 2]);
+        expect(calc.values.map(item => item.value)).toEqual([100, '-', 2]);
     });
 });

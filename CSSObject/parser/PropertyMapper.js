@@ -7,12 +7,6 @@ const FORMAT_BY_PROPERTY = new Map(
     Object.entries(IValueMapper).flatMap(([ format, { properties } ]) => properties.map(name => [ name, format ]))
 )
 
-/** how many values written -> which value goes to each part */
-const ORDER = {
-    4: { 1: [0, 0, 0, 0], 2: [0, 1, 0, 1], 3: [0, 1, 2, 1], 4: [0, 1, 2, 3] },
-    2: { 1: [0, 0], 2: [0, 1] },
-}
-
 const BORDER_STYLES = ['none', 'hidden', 'dotted', 'dashed', 'solid', 'double', 'groove', 'ridge', 'inset', 'outset']
 const TIMING_KEYWORDS = ['ease', 'linear', 'ease-in', 'ease-out', 'ease-in-out', 'step-start', 'step-end']
 const FONT_SIZES = ['xx-small', 'x-small', 'small', 'medium', 'large', 'x-large', 'xx-large', 'smaller', 'larger']
@@ -21,7 +15,7 @@ const FONT_STRETCHES = ['ultra-condensed', 'extra-condensed', 'condensed', 'semi
 
 /**
  * Class PropertyMapper
- * parts with names of the value of a property (`Rule.mapped`, see `IValueMapper`)
+ * parts with names of the value of a property (`Rule.fields`, see `IValueMapper`)
  *
  *   PropertyMapper.map('margin', items) -> { top, right, bottom, left }
  *   PropertyMapper.map('font', items)   -> { style, weight, size, lineHeight, family }
@@ -44,7 +38,7 @@ class PropertyMapper {
         if (format == 'BY_TYPE') {
             // `border: var(--b)`: the variable can be the whole shorthand, it can't be guessed
             if (items.some(item => item.type == 'variable')) return null
-            return PropertyMapper[`__${property.replace('-', '_')}`](items)
+            return PropertyMapper[`__${property.replace(/-/g, '_')}`](items)
         }
 
         const mapper = PropertyMapper[`__${format}`]
@@ -56,9 +50,7 @@ class PropertyMapper {
      * @private
      */
     static __spread(items, parts) {
-        const order = ORDER[parts.length][items.length]
-        if (!order) return null
-        return Object.fromEntries(parts.map((part, index) => [ part, items[order[index]] ]))
+        return Value.spread(items, parts)
     }
 
     /**
@@ -199,6 +191,46 @@ class PropertyMapper {
             ['state', Value.isKeyword('running', 'paused')],
             ['name', item => item.type == 'keyword' || item.type == 'string'],
         ]).found)
+    }
+
+    /**
+     * `box-shadow: inset 0 1px 2px 0 rgb(0 0 0 / 20%), 0 0 5px red` (layers)
+     * lengths in order: x, y, blur, spread; `inset` and the color in any position
+     * @private
+     */
+    static __box_shadow(items) {
+        return PropertyMapper.__layers(items, layer => {
+            if (layer.length == 1 && Value.isKeyword('none')(layer[0])) return { none: true }
+            const inset = layer.find(Value.isKeyword('inset')) ?? null
+            const lengths = layer.filter(Value.isLength)
+            const color = layer.find(item => item != inset && !Value.isLength(item) && Value.isColor(item))
+            return {
+                inset: inset != null,
+                x: lengths[0] ?? null,
+                y: lengths[1] ?? null,
+                blur: lengths[2] ?? Value.number(0),
+                spread: lengths[3] ?? Value.number(0),
+                color: color ?? Value.keyword('currentcolor'),
+            }
+        })
+    }
+
+    /**
+     * `text-shadow: 1px 1px 2px black, 0 0 1em red` (layers): x, y, blur and the color in any position
+     * @private
+     */
+    static __text_shadow(items) {
+        return PropertyMapper.__layers(items, layer => {
+            if (layer.length == 1 && Value.isKeyword('none')(layer[0])) return { none: true }
+            const lengths = layer.filter(Value.isLength)
+            const color = layer.find(item => !Value.isLength(item) && Value.isColor(item))
+            return {
+                x: lengths[0] ?? null,
+                y: lengths[1] ?? null,
+                blur: lengths[2] ?? Value.number(0),
+                color: color ?? Value.keyword('currentcolor'),
+            }
+        })
     }
 
     /**

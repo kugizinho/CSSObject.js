@@ -1,6 +1,37 @@
 # Changelog
 CSSObject.js: A parser CSS in javascript vanilla
 
+## [Unreleased] - 1.7.11 Example
+
+### Changed (breaking)
+- `Rule.isImportant` -> `Rule.important` (like the other booleans: `nesting`, `nested`, `deprecated`)
+- `Rule.mapped` -> `Rule.fields`
+- `unitType` -> `metric` (`{ value: 10, unit: 'px', metric: 'PIXELS' }`)
+- `FunctionRule` has the same format of `Rule`: `values` are the items inside the function (as written)
+  and `fields` the parts with names, only for the functions in `IFunctionMapper`;
+  the special cases of 1.7.10 were removed: `values.arguments` (unknown functions), `values.expression` (`calc`),
+  `values.fallback` (`var()`, now `values` is the fallback) and `values.url` (`url()`, now a string item)
+
+### Changed
+- `example/example.css` with every case of the project (the original content is the same, the new cases are after it):
+  variables with fallback, selectors (compounds, `:is`, `:where`, `:has`), repeated selectors and pseudos,
+  css nesting (with `@media` inside), values (1 to 4 values, slash, by type, layers), functions
+  (colors, transforms, math, gradients), `!important`, the 22 at-rules, unknown at-rule,
+  pseudo-events (`@click`, `@dblclick`, `@keydown(Enter)`) and a block without selector (warning)
+- `example/index.html` uses the "Full Usage Mode" (`main.js`, source code) until the bundle
+  `cssobject.js` is built again in the release (the bundle of 1.6.1 can't read the new cases)
+
+### Added
+- `Rule.mapped` for `box-shadow` (layers: inset, x, y, blur, spread, color) and `text-shadow` (x, y, blur, color)
+- function formats: `POINTS` (`polygon`), `SHAPE_AT` (`circle`, `ellipse`), `INSET` (`inset` with `round`),
+  `COLOR_MIX`, `MATRIX` (6 values) and `MATRIX_3D` (16 values, 4 rows), `IMAGE_SET`, `LINEAR_EASING` (`linear()`),
+  `ANCHOR` (`anchor`, `anchor-size`), `COUNTER` (`counter`, `counters`), `LIGHT_DARK`, `ENV`; `fit-content` in `SINGLE`
+- math functions `sin`, `cos`, `tan`, `asin`, `acos`, `atan`, `atan2`, `pow`, `sqrt`, `hypot`, `log`, `exp`
+  read `+ - *` as operators (only `values`, like `calc`)
+- `Value.spread` (css rule of 1 to 4 values), used by `PropertyMapper` and `FunctionMapper`
+- test of `example.css`: fails if the example stops covering a case
+- `package.json` version follows the tags from now on (`1.7.11`); publishing is still only in the release
+
 ## [Unreleased] - 1.7.10 Values
 
 ### Changed (breaking)

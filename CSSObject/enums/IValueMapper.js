@@ -2,7 +2,7 @@
  * @enum IValueMapper
  * Formats of property values
  * each format has the names of its parts and the properties that follow it
- * (used by `PropertyMapper` to build `Rule.mapped`)
+ * (used by `PropertyMapper` to build `Rule.fields`)
  */
 const IValueMapper = {
 
@@ -74,7 +74,7 @@ const IValueMapper = {
 
     /** by the type of each item, in any order (`border: dashed red 1px`) */
     BY_TYPE: {
-        properties: ['font', 'border', 'outline', 'transition', 'animation', 'background'],
+        properties: ['font', 'border', 'outline', 'transition', 'animation', 'background', 'box-shadow', 'text-shadow'],
     },
 
 }

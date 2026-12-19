@@ -8,9 +8,9 @@ import PropertyMapper from "../parser/PropertyMapper.js"
  *
  *   value:  the value as written, without `!important` (always a string)
  *   values: items of the value, each one with a type (`ValueRule` or `FunctionRule`)
- *           `10px auto` -> [ { type: 'value', value: 10, unit: 'px', unitType: 'PIXELS' },
+ *           `10px auto` -> [ { type: 'value', value: 10, unit: 'px', metric: 'PIXELS' },
  *                            { type: 'keyword', value: 'auto' } ]
- *   mapped: parts with names of the value (only for the properties in `IValueMapper`)
+ *   fields: parts with names of the value (only for the properties in `IValueMapper`)
  *           `margin: 10px auto` -> { top, right, bottom, left }
  *
  * @class Rule
@@ -29,8 +29,8 @@ class Rule {
         this.value = text
         this.values = new ValueParser(text).items
 
-        const mapped = PropertyMapper.map(property, this.values)
-        if (mapped) this.mapped = mapped
+        const fields = PropertyMapper.map(property, this.values)
+        if (fields) this.fields = fields
     }
 
     /**
@@ -57,9 +57,9 @@ class Rule {
      */
     __important(value) {
         const important = /\s*!\s*important\s*$/i
-        this.isImportant = important.test(value)
+        this.important = important.test(value)
 
-        return this.isImportant ? value.replace(important, '').trim() : value
+        return this.important ? value.replace(important, '').trim() : value
     }
 }
 

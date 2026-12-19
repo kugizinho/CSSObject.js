@@ -88,16 +88,12 @@ class References {
      */
     static variablesUsed(values) {
         const names = []
-        const visit = item => {
-            if (item == null) return
-            if (Array.isArray(item)) return item.forEach(visit)
-            if (typeof item != 'object') return
+        const visit = items => items.forEach(item => {
             if (item.type == 'variable') names.push(item.name)
-            // parts of a function (`{ r, g, b }`, `{ fallback }`, `{ stops: [{ color }] }`...)
-            if (item.values && typeof item.values == 'object') Object.values(item.values).forEach(visit)
-            if (!item.type) Object.values(item).forEach(visit)
-        }
-        visit(values)
+            // items inside functions and fallbacks (`rgb(var(--r, 0) 0 0)`, `var(--a, var(--b))`)
+            if (Array.isArray(item.values)) visit(item.values)
+        })
+        visit(values || [])
         return names
     }
 

@@ -207,8 +207,8 @@ CSSObject:
     References.js # links between the objects (`references`)
     RepeatGroup.js # blocks with the same selector
     ValueParser.js # value text -> items with type (`10px auto` -> value, keyword)
-    PropertyMapper.js # items -> parts with names (`Rule.mapped`)
-    FunctionMapper.js # function items -> parts with names (`FunctionRule.values`)
+    PropertyMapper.js # items -> parts with names (`Rule.fields`)
+    FunctionMapper.js # function items -> parts with names (`FunctionRule.fields`)
     CommentBlock.js
     Stylesheet.js
   queries: # classes thats work of queries part
@@ -365,30 +365,31 @@ CommentBlock:
 ```yml
 Rule:
   property: string
-  isImportant: boolean
+  important: boolean
   value: string # as written, without `!important`
-  values: (ValueRule | FunctionRule)[] # items with type
-  mapped?: object # parts with names, only for the properties in `IValueMapper`
+  values: (ValueRule | FunctionRule)[] # items with type, as written
+  fields?: object # parts with names, only for the properties in `IValueMapper`
   prop: string # alias to `property`
 ```
 ```js
 // margin: 10px auto
 {
   property: 'margin',
-  isImportant: false,
+  important: false,
   value: '10px auto',
   values: [
-    { type: 'value', value: 10, unit: 'px', unitType: 'PIXELS' },
+    { type: 'value', value: 10, unit: 'px', metric: 'PIXELS' },
     { type: 'keyword', value: 'auto' }
   ],
-  mapped: { top: {10px}, right: {auto}, bottom: {10px}, left: {auto} }
+  fields: { top: {10px}, right: {auto}, bottom: {10px}, left: {auto} }
 }
 ```
 `IValueMapper` formats: `BOX` (margin, padding, inset...), `CORNERS` (border-radius),
 `START_END` (margin-inline...), `ROW_COLUMN` (gap), `X_Y` (overflow), `ALIGN_JUSTIFY` (place-items...),
 `SLASH_START_END` (grid-row, grid-column), `SLASH_AREA` (grid-area), `SLASH_RATIO` (aspect-ratio)
-and `BY_TYPE` (font, border, outline, transition, animation, background, in any order).
-A shorthand with `var()` (`border: var(--b)`) has no `mapped`: the variable can be the whole value.
+and `BY_TYPE` (font, border, outline, transition, animation, background, box-shadow, text-shadow, in any order).
+A shorthand with `var()` (`border: var(--b)`) has no `fields`: the variable can be the whole value.
+In the code, `values` and `fields` point to the same objects (in JSON they are written in both places).
 
 ##### Value Rule
 ```yml
@@ -396,7 +397,7 @@ ValueRule:
   type: 'value' | 'keyword' | 'string' | 'operator'
   value: number | string
   unit?: string # only `value`: written unit (`px`, `%`, `` for numbers)
-  unitType?: string # only `value`: name in `IUnit` (`PIXELS`), `NO_UNIT` or `COLOR` (`#fff`)
+  metric?: string # only `value`: name in `IUnit` (`PIXELS`), `NO_UNIT` or `COLOR` (`#fff`)
 ```
 `operator`: `,` `/` (always, even without spaces: `16px/1.5`), and `+` `-` `*` inside math functions.
 
@@ -410,23 +411,33 @@ VariableRule: # declaration `--name: value`
 ```
 
 ##### Function Rule
+Same format of `Rule`: `value` (text), `values` (items) and `fields` (parts with names)
 ```yml
 FunctionRule:
   type: 'function' | 'variable' # `var(--a, red)` is a variable
   name: string # function name, or variable name for `var()` (`--a`)
   value: string # as written (`rgb(255 0 0 / 50%)`)
-  values: object # parts with names (see `IFunctionMapper`)
+  values: (ValueRule | FunctionRule)[] # items inside the function, as written
+  fields?: object # parts with names, only for the functions in `IFunctionMapper`
 ```
 ```js
-rgb(255 0 0 / 50%)    -> values: { r: {255}, g: {0}, b: {0}, alpha: {50%} }
-translate(10px)       -> values: { x: {10px}, y: {0} }        // css defaults
-var(--a, red)         -> values: { fallback: [{red}] }
-calc(100% - 10px)     -> values: { expression: [{100%}, {-}, {10px}] }
-url(a.png)            -> values: { url: 'a.png' }
+rgb(255 0 0 / 50%)  -> values: [ {255}, {0}, {0}, {/}, {50%} ],  fields: { r, g, b, alpha }
+translate(10px)     -> values: [ {10px} ],                       fields: { x: {10px}, y: {0} }   // css defaults
 radial-gradient(circle at center, red, blue)
-                      -> values: { shape, size, position, stops: [{ color, position }] }
-unknown(1px)          -> values: { arguments: [{1px}] }
+                    -> fields: { shape, size, position, stops: [{ color, position }] }
+calc(100% - 10px)   -> values: [ {100%}, {-}, {10px} ]           // no fields
+var(--a, red)       -> values: [ {red} ]                         // the fallback, no fields
+url(a.png)          -> values: [ { type: 'string', value: 'a.png' } ]
+attr(data-label)    -> values: [ {data-label} ]                  // unknown: only values
+polygon(evenodd, 0 0, 10px 0)        -> fields: { fill, points: [{ x, y }] }
+inset(10px 20px round 5px)           -> fields: { top, right, bottom, left, round: { topLeft... } }
+color-mix(in oklch, red 40%, blue)   -> fields: { space, hue, colors: [{ color, percentage }] }
+counters(item, ".", decimal)         -> fields: { name, separator, style }
 ```
+`IFunctionMapper` formats: `COLOR`, `COLOR_SPACE`, `X_Y`, `X_Y_Z`, `AXIS_ANGLE`, `RECT`, `SINGLE`, `LIGHT_DARK`, `ENV`,
+`MATRIX`, `MATRIX_3D`, `POINTS`, `SHAPE_AT`, `INSET`, `COLOR_MIX`, `IMAGE_SET`, `LINEAR_EASING`, `ANCHOR`, `COUNTER`,
+`CLAMP`, `MINMAX`, `REPEAT`, `CUBIC_BEZIER`, `STEPS`, `CANDIDATES`, `LINEAR_GRADIENT`, `RADIAL_GRADIENT`, `CONIC_GRADIENT`, `SHADOW`.
+Math functions (`calc`, `sin`, `pow`...) and unknown functions have only `values`.
 
 ##### Charset Rule
 ```yml

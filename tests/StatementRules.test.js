@@ -104,7 +104,7 @@ describe('Conditional groups', () => {
     it('@container with name', () => {
         expect(st.containers[0].name).toBe('sidebar');
         expect(st.containers[0].condition).toBe('(min-width: 400px)');
-        expect(st.containers[0].conditions[0].values).toEqual([{ type: 'value', value: 400, unit: 'px', unitType: 'PIXELS' }]);
+        expect(st.containers[0].conditions[0].values).toEqual([{ type: 'value', value: 400, unit: 'px', metric: 'PIXELS' }]);
     });
 
     it('@document', () => {

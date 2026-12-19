@@ -1,6 +1,6 @@
 {
     "name": "cssobjectjs",
-    "version": "1.6.1",
+    "version": "1.7.11",
     "description": "A Parser CSS in Javascript Vanilla",
     "keywords": [
         "css-parse",

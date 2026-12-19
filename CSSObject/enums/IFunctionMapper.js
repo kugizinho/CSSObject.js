@@ -2,7 +2,8 @@
  * @enum IFunctionMapper
  * Formats of function values
  * each format has the names of its parts and the functions that follow it
- * (used by `FunctionMapper` to build `FunctionRule.values`)
+ * (used by `FunctionMapper` to build `FunctionRule.fields`)
+ * functions out of the table (`calc`, `sin`, `attr`...) have only `values`
  */
 const IFunctionMapper = {
 
@@ -66,8 +67,85 @@ const IFunctionMapper = {
             'scaleX', 'scaleY', 'scaleZ', 'skewX', 'skewY', 'perspective',
             'blur', 'brightness', 'contrast', 'grayscale', 'hue-rotate',
             'invert', 'opacity', 'saturate', 'sepia',
-            'format', 'local',
+            'format', 'local', 'fit-content',
         ],
+    },
+
+    /** `light-dark(white, black)`: color for light and dark mode */
+    LIGHT_DARK: {
+        parts: ['light', 'dark'],
+        functions: ['light-dark'],
+    },
+
+    /** `env(safe-area-inset-top, 20px)`: environment variable + fallback */
+    ENV: {
+        parts: ['name', 'fallback'],
+        functions: ['env'],
+    },
+
+    /** `matrix(a, b, c, d, tx, ty)`: always 6 values */
+    MATRIX: {
+        parts: ['a', 'b', 'c', 'd', 'tx', 'ty'],
+        functions: ['matrix'],
+    },
+
+    /** `matrix3d(16 values)`: 4 rows of 4 values */
+    MATRIX_3D: {
+        functions: ['matrix3d'],
+    },
+
+    /** `polygon([fill], x y, x y, ...)`: fill rule + list of points */
+    POINTS: {
+        functions: ['polygon'],
+    },
+
+    /** `circle(radius at position)`, `ellipse(radiusX radiusY at position)` */
+    SHAPE_AT: {
+        radius: {
+            'circle': ['radius'],
+            'ellipse': ['radiusX', 'radiusY'],
+        },
+        functions: ['circle', 'ellipse'],
+    },
+
+    /** `inset(1 to 4 values [round 1 to 4 corners])` */
+    INSET: {
+        parts: ['top', 'right', 'bottom', 'left'],
+        corners: ['topLeft', 'topRight', 'bottomRight', 'bottomLeft'],
+        functions: ['inset'],
+    },
+
+    /** `color-mix(in space [hue], color [%], color [%])` */
+    COLOR_MIX: {
+        functions: ['color-mix'],
+    },
+
+    /** `image-set(image resolution [type()], ...)`: resolution default `1x` */
+    IMAGE_SET: {
+        functions: ['image-set', '-webkit-image-set'],
+    },
+
+    /** `linear(0, 0.25 75%, 1)`: easing by points (output + optional input) */
+    LINEAR_EASING: {
+        functions: ['linear'],
+    },
+
+    /** `anchor([--name] side, [fallback])`, `anchor-size([--name] size, [fallback])` */
+    ANCHOR: {
+        side: {
+            'anchor': 'side',
+            'anchor-size': 'size',
+        },
+        functions: ['anchor', 'anchor-size'],
+    },
+
+    /** `counter(name, [style])`, `counters(name, separator, [style])`: style default `decimal` */
+    COUNTER: {
+        parts: {
+            'counter': ['name', 'style'],
+            'counters': ['name', 'separator', 'style'],
+        },
+        functions: ['counter', 'counters'],
     },
 
     /** `clamp(min, preferred, max)` */
@@ -103,12 +181,6 @@ const IFunctionMapper = {
     /** candidates, the browser chooses the smallest or the largest (`min(100%, 600px)`) */
     CANDIDATES: {
         functions: ['min', 'max'],
-    },
-
-    /** math: keeps the expression with the operators (`calc(100% - 10px)`)
-     *  the empty name is a group of parentheses inside a math function: `calc((100% - 10px) / 2)` */
-    EXPRESSION: {
-        functions: ['calc', ''],
     },
 
     /** optional direction + color stops */

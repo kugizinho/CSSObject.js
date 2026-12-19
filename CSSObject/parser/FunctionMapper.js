@@ -14,23 +14,23 @@ const FORMAT_BY_FUNCTION = new Map(
  *
  *   FunctionMapper.map('rgb', items)       -> { r, g, b, alpha }
  *   FunctionMapper.map('translate', items) -> { x, y }
- *   unknown function                       -> { arguments: items }
+ *   function out of the table (`calc`, `attr`...) -> null (only `values`)
  *
  * @class FunctionMapper
  */
 class FunctionMapper {
 
     /**
-     * values with names of a function
+     * fields (parts with names) of a function
      * @param {string} name function name
      * @param {object[]} items items read inside the function (`ValueParser`)
-     * @returns {object}
+     * @returns {object|null}
      */
     static map(name, items) {
         // css function names are case-insensitive (`RGBA(...)`)
         const lower = name.toLowerCase()
         const format = FORMAT_BY_FUNCTION.get(lower)
-        if (!format) return { arguments: items }
+        if (!format) return null
 
         const mapper = FunctionMapper[`__${format}`] || FunctionMapper.__byPosition
         return mapper(items, IFunctionMapper[format], lower)
@@ -76,14 +76,6 @@ class FunctionMapper {
      */
     static __CANDIDATES(items) {
         return { candidates: Value.split(items, ',').map(Value.part) }
-    }
-
-    /**
-     * expression with the operators: `calc(100% - 2 * 10px)`
-     * @private
-     */
-    static __EXPRESSION(items) {
-        return { expression: items }
     }
 
     /**
@@ -160,7 +152,132 @@ class FunctionMapper {
     }
 
     /**
-     * by position: CLAMP, MINMAX, REPEAT, CUBIC_BEZIER, STEPS, SINGLE, X_Y_Z, AXIS_ANGLE, RECT
+     * 6 values, always: `matrix(1, 0, 0, 1, 10, 20)` (another count is invalid -> null)
+     * @private
+     */
+    static __MATRIX(items, format) {
+        const values = Value.withoutCommas(items)
+        if (values.length != 6) return null
+        return Object.fromEntries(format.parts.map((part, index) => [ part, values[index] ]))
+    }
+
+    /**
+     * 16 values, always, in 4 rows: `matrix3d(1, 0, 0, 0, ...)`
+     * @private
+     */
+    static __MATRIX_3D(items) {
+        const values = Value.withoutCommas(items)
+        if (values.length != 16) return null
+        return { rows: [0, 4, 8, 12].map(start => values.slice(start, start + 4)) }
+    }
+
+    /**
+     * fill rule + points: `polygon(evenodd, 0 0, 10px 0, 10px 10px)`
+     * @private
+     */
+    static __POINTS(items) {
+        const groups = Value.split(items, ',')
+        const first = groups[0]
+        const hasFill = first.length == 1 && Value.isKeyword('nonzero', 'evenodd')(first[0])
+        const points = (hasFill ? groups.slice(1) : groups).map(([ x, y ]) => ({ x: x ?? null, y: y ?? null }))
+        return { fill: hasFill ? first[0] : Value.keyword('nonzero'), points }
+    }
+
+    /**
+     * radius + position: `circle(50px at center)`, `ellipse(40% 30% at 20% 50%)`
+     * @private
+     */
+    static __SHAPE_AT(items, format, name) {
+        const at = items.findIndex(Value.isKeyword('at'))
+        const radius = at < 0 ? items : items.slice(0, at)
+        const position = at < 0 ? [] : items.slice(at + 1)
+        const values = Object.fromEntries(format.radius[name].map((part, index) => [ part, radius[index] ?? Value.keyword('closest-side') ]))
+        values.position = Value.part(position) ?? Value.keyword('center')
+        return values
+    }
+
+    /**
+     * 1 to 4 values + rounded corners: `inset(10px 20px round 5px)`
+     * @private
+     */
+    static __INSET(items, format) {
+        const round = items.findIndex(Value.isKeyword('round'))
+        const sides = Value.spread(round < 0 ? items : items.slice(0, round), format.parts)
+        if (!sides) return null
+        const corners = round < 0 ? null : Value.spread(Value.split(items.slice(round + 1), '/')[0], format.corners)
+        return { ...sides, round: corners }
+    }
+
+    /**
+     * space + colors with percentage: `color-mix(in oklch longer hue, red 40%, blue)`
+     * @private
+     */
+    static __COLOR_MIX(items) {
+        const [ method, ...colors ] = Value.split(items, ',')
+        const words = method.filter(item => !Value.isKeyword('in')(item))
+        const space = words[0] ?? null
+        const hue = words.length > 1 ? Value.part(words.slice(1)) : null
+        return {
+            space,
+            hue,
+            colors: colors.map(group => ({
+                color: group.find(item => !(item.type == 'value' && item.unit == '%')) ?? null,
+                percentage: group.find(item => item.type == 'value' && item.unit == '%') ?? null,
+            })),
+        }
+    }
+
+    /**
+     * images with resolution and type: `image-set("a.png" 1x, "a.avif" type("image/avif"))`
+     * @private
+     */
+    static __IMAGE_SET(items) {
+        return {
+            images: Value.split(items, ',').map(group => ({
+                image: group.find(item => item.type == 'string' || Value.isFunction('url', 'linear-gradient', 'radial-gradient', 'conic-gradient')(item)) ?? null,
+                resolution: group.find(item => item.type == 'value') ?? Value.number(1, 'x', 'X'),
+                type: group.find(Value.isFunction('type')) ?? null,
+            })),
+        }
+    }
+
+    /**
+     * easing by points: `linear(0, 0.25 75%, 1)` -> output + input (one or two percentages)
+     * @private
+     */
+    static __LINEAR_EASING(items) {
+        return {
+            stops: Value.split(items, ',').map(([ output, ...input ]) => ({
+                output: output ?? null,
+                input: Value.part(input),
+            })),
+        }
+    }
+
+    /**
+     * anchor name, side (or size) and fallback: `anchor(--tooltip right, 10px)`
+     * @private
+     */
+    static __ANCHOR(items, format, name) {
+        const [ main, ...fallback ] = Value.split(items, ',')
+        const anchorName = main.find(item => item.type == 'keyword' && item.value.startsWith('--')) ?? null
+        const side = main.find(item => item != anchorName) ?? null
+        return { name: anchorName, [format.side[name]]: side, fallback: Value.part(fallback.flat()) }
+    }
+
+    /**
+     * counter name, separator and style: `counters(item, ".", decimal)`
+     * @private
+     */
+    static __COUNTER(items, format, name) {
+        const groups = Value.split(items, ',')
+        const values = Object.fromEntries(format.parts[name].map((part, index) => [ part, Value.part(groups[index]) ]))
+        values.style = values.style ?? Value.keyword('decimal')
+        return values
+    }
+
+    /**
+     * by position: CLAMP, MINMAX, REPEAT, CUBIC_BEZIER, STEPS, SINGLE, X_Y_Z, AXIS_ANGLE, RECT, LIGHT_DARK, ENV
      * @private
      */
     static __byPosition(items, format) {

@@ -6,7 +6,7 @@ import IStatementType from '../CSSObject/enums/IStatementType';
 import Statements from '../CSSObject/parser/Statements';
 const STATEMENT_RULES = Statements.RULES;
 
-const unitOf = value => new Rule('x', value).values.map(v => v.unitType);
+const unitOf = value => new Rule('x', value).values.map(v => v.metric);
 
 describe('IUnit', () => {
     it('detects units of decimal and negative values', () => {
